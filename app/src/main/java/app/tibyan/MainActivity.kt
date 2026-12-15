@@ -102,6 +102,11 @@ class MainActivity : AppCompatActivity() {
                     }
                     else -> {
                         if (!settings.biometricLock) locked.value = false
+                        // After an update: what's new, once per version (all missed versions together).
+                        var news by remember { mutableStateOf(app.tibyan.ui.screens.ReleaseNotes.unseen(this@MainActivity, true)) }
+                        if (news.isNotEmpty()) app.tibyan.ui.screens.WhatsNewDialog(news) {
+                            app.tibyan.ui.screens.ReleaseNotes.markSeen(this@MainActivity); news = emptyList()
+                        }
                         AppNav(onToggleHide = { appVm.toggleHide() }, requestSms = ::requestSms, shared = sharedText.value, consumeShared = { sharedText.value = null }, onWiped = { finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid()) })
                     }
                 }

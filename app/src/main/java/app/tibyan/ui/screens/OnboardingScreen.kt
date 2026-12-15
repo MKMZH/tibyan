@@ -29,6 +29,7 @@ import app.tibyan.ui.theme.Gold
 
 @Composable
 fun OnboardingScreen(requestPermissions: () -> Unit, onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel()) {
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
     var step by remember { mutableIntStateOf(0) }
     val ctx = LocalContext.current
     val bioAvailable = remember {
@@ -103,7 +104,7 @@ fun OnboardingScreen(requestPermissions: () -> Unit, onDone: () -> Unit, vm: Onb
             Button(onClick = {
                 when (step) {
                     3 -> { vm.setImportDays(days); payDay.toIntOrNull()?.let { vm.setPayDay(it.coerceIn(1, 31)) }; step++ }
-                    4 -> { vm.finish(bio); if (smsOk) vm.startImport(); onDone() }
+                    4 -> { vm.finish(bio); if (smsOk) vm.startImport(); ReleaseNotes.markSeen(appCtx); onDone() }
                     else -> step++
                 }
             }) { Text(if (step == 4) "ابدأ" else "التالي") }

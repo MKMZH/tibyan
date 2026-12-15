@@ -461,9 +461,13 @@ fun AboutScreen(onBack: () -> Unit) {
                 KeyValue("الخط", "IBM Plex Sans Arabic — رخصة SIL OFL 1.1")
             }
             SectionTitle("سجل التحديثات")
-            TCard {
-                Text(Fmt.ltr("0.1.0"), style = MaterialTheme.typography.titleSmall)
-                Muted("• محرك تحليل الرسائل البنكية العربية والإنجليزية\n• المحرك المحاسبي ومنع التكرار والاستردادات والعمليات المعلقة\n• قاعدة بيانات مشفرة وقفل بالبصمة\n• لوحة المعلومات، العمليات، المراجعة، الحسابات، التخطيط، المساعد")
+            ReleaseNotes.all.forEach { v ->
+                TCard {
+                    Text(Fmt.ltr(v.name), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Gap(4)
+                    NotesList(v)
+                }
+                Gap()
             }
         }
     }

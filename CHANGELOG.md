@@ -12,6 +12,7 @@ All notable changes follow [Semantic Versioning](https://semver.org/).
 - Report of the previous cycle on Home for 5 days after a salary.
 - Long-press any transaction: change its category in one tap (learned for that shop) or exclude it.
 - «All accounts» shows each move between your own accounts once.
+- «What's new» after each update (all missed versions together, once), and the full history in About.
 
 ## 0.9.0
 
