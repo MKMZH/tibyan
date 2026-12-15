@@ -61,7 +61,10 @@ fun mainCardOptions(db: TibyanDatabase) = combine(db.transactions().observeCardU
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class HomeViewModel @Inject constructor(db: TibyanDatabase, private val ledger: LedgerRepository, private val settings: SettingsRepository) : ViewModel() {
+class HomeViewModel @Inject constructor(
+    db: TibyanDatabase, private val ledger: LedgerRepository, private val settings: SettingsRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
+) : ViewModel() {
     val mainCards = mainCardOptions(db).state(this, emptyList())
     val primaryCard = settings.settings.map { it.primaryCard }.state(this, null)
     fun choosePrimary(card: String) = viewModelScope.launch {
@@ -69,7 +72,13 @@ class HomeViewModel @Inject constructor(db: TibyanDatabase, private val ledger: 
     }
     val snapshot: StateFlow<Snapshot?> = combine(
         db.transactions().observeCount(), db.accounts().observeActive(), settings.settings, db.planning().observeObligations(),
-    ) { a, b, c, d -> listOf(a, b, c, d) }.mapLatest { ledger.snapshot() }.state(this, null)
+    ) { a, b, c, d -> listOf(a, b, c, d) }.mapLatest { list ->
+        ledger.snapshot().also { app.tibyan.widget.BudgetWidget.refresh(appContext, ledger, (list[2] as app.tibyan.data.AppSettings).hideAmounts) }
+    }.state(this, null)
+    /** Report of the cycle that just ended, shown for the first 5 days after a salary. */
+    val cycleReport = snapshot.mapLatest { s ->
+        if (s != null && java.time.temporal.ChronoUnit.DAYS.between(s.cycleStart, s.today) in 0..5) ledger.cycleReport() else null
+    }.state(this, null)
     val recent = db.transactions().observeRecent(8).state(this, emptyList())
     val reviewCount = db.transactions().observeNeedsReviewCount().state(this, 0)
     val budgetMode = settings.settings.map { it.budgetMode }.state(this, "salary")
@@ -100,7 +109,12 @@ class TransactionsViewModel @Inject constructor(private val db: TibyanDatabase, 
             // With a main card, only the main account's rows unless the user asks for all accounts: the other
             // side of a top-up or own transfer (wallet rows) would otherwise show the same money twice.
             combine(db.transactions().search(f.query.trim(), f.category, f.accountId, f.minAmount, from, to, 1000), settings.settings) { l, s ->
-                if (s.primaryCard == null || f.allAccounts || f.accountId != null) l else ledger.scope().let { sc -> l.filter(sc::includes) }
+                val sc = ledger.scope()
+                when {
+                    f.accountId != null -> l
+                    s.primaryCard == null || f.allAccounts -> ledger.collapseMirrors(l, sc)
+                    else -> l.filter(sc::includes)
+                }
             }
         }
     }.state(this, emptyList())

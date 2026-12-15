@@ -49,6 +49,9 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
     val mainCards by vm.mainCards.collectAsStateWithLifecycle()
     val primary by vm.primaryCard.collectAsStateWithLifecycle()
     var pickMain by remember { mutableStateOf(false) }
+    var quick by remember { mutableStateOf<QuickKind?>(null) }
+    val report by vm.cycleReport.collectAsStateWithLifecycle()
+    quick?.let { k -> QuickEntryDialog(k, onDismiss = { quick = null }) }
     // After the first import: ask once which card the user spends from.
     LaunchedEffect(primary, mainCards.size, queued) { if (primary == null && mainCards.isNotEmpty() && queued == 0) pickMain = true }
     if (pickMain && primary == null) {
@@ -150,6 +153,7 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
                             Text("✎ اكتب رصيدك مرة واحدة ليشمل المتبقي من الشهر الماضي", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                     }
+                    if (s?.anchorFromSms == true) Text("✓ الرصيد محدّث تلقائيًا من رسالة البنك", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
                     balanceMsg?.let { Gap(4); Text(it, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium) }
                     Gap(16)
                     Row {
@@ -172,6 +176,12 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
         }
 
         item {
+            Gap(12)
+            QuickEntryRow { quick = it }
+            Gap(4)
+        }
+
+        item {
             Gap()
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tile("مصروفات اليوم", snap?.let { money(it.todaySpentMinor, false) } ?: "—", Icons.Filled.Today, Modifier.weight(1f))
@@ -183,7 +193,19 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
                     "الرصيد المؤكد", snap?.liquidMinor?.let { money(it, false) } ?: "غير معروف", Icons.Filled.AccountBalanceWallet, Modifier.weight(1f),
                     sub = snap?.let { "${it.liquidAccounts} حساب" },
                 )
-                Tile("الالتزامات القادمة", snap?.let { money(it.unpaidObligationsMinor, false) } ?: "—", Icons.Filled.EventNote, Modifier.weight(1f), onClick = { nav("planning") })
+                Tile("أقساط الدورة", snap?.let { money(it.cycleSummary.byCategory["installments"] ?: 0L, false) } ?: "—", Icons.Filled.EventNote, Modifier.weight(1f), sub = "التفاصيل ←", onClick = { nav("installments") })
+            }
+        }
+
+        report?.let { r ->
+            item {
+                Gap()
+                TCard {
+                    Text("تقرير الشهر اللي راح", style = MaterialTheme.typography.titleMedium)
+                    Muted("${r.from.format(Fmt.date)} – ${r.to.minusDays(1).format(Fmt.date)}")
+                    Gap(6)
+                    Text(r.text, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
 

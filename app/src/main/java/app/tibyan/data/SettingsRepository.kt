@@ -30,6 +30,9 @@ data class AppSettings(
     val importFromDays: Int = 180,
     val processOnlyWhileCharging: Boolean = false,
     val notifyNewTransactions: Boolean = true,
+    val notifyDailySummary: Boolean = true,
+    /** Salary date of the last cycle report shown (once per salary). */
+    val lastSalaryReport: String? = null,
     val notificationsShowAmounts: Boolean = false,
     val darkMode: String = "system",
     val autoLockSeconds: Int = 60,
@@ -62,6 +65,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val importDays = intPreferencesKey("import_from_days")
         val charging = booleanPreferencesKey("only_charging")
         val notifyTx = booleanPreferencesKey("notify_tx")
+        val notifyDaily = booleanPreferencesKey("notify_daily")
+        val lastSalaryReport = stringPreferencesKey("last_salary_report")
         val notifyAmounts = booleanPreferencesKey("notify_amounts")
         val dark = stringPreferencesKey("dark_mode")
         val autoLock = intPreferencesKey("auto_lock")
@@ -89,6 +94,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         importFromDays = this[K.importDays] ?: 180,
         processOnlyWhileCharging = this[K.charging] ?: false,
         notifyNewTransactions = this[K.notifyTx] ?: true,
+        notifyDailySummary = this[K.notifyDaily] ?: true,
+        lastSalaryReport = this[K.lastSalaryReport],
         notificationsShowAmounts = this[K.notifyAmounts] ?: false,
         darkMode = this[K.dark] ?: "system",
         autoLockSeconds = this[K.autoLock] ?: 60,
@@ -114,6 +121,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             p[K.importDays] = n.importFromDays
             p[K.charging] = n.processOnlyWhileCharging
             p[K.notifyTx] = n.notifyNewTransactions
+            p[K.notifyDaily] = n.notifyDailySummary
+            if (n.lastSalaryReport != null) p[K.lastSalaryReport] = n.lastSalaryReport else p.remove(K.lastSalaryReport)
             p[K.notifyAmounts] = n.notificationsShowAmounts
             p[K.dark] = n.darkMode
             p[K.autoLock] = n.autoLockSeconds

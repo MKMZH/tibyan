@@ -66,6 +66,8 @@ data class Snapshot(
     /** Money left from before this cycle's salary (known once a balance was typed). */
     val carryOverMinor: Long? = null,
     val anchored: Boolean = false,
+    /** The starting balance came from a bank message (no typing needed). */
+    val anchorFromSms: Boolean = false,
 )
 
 @Singleton
@@ -371,9 +373,17 @@ class LedgerRepository @Inject constructor(
         // One method: if the user typed a balance once, remaining = that balance + every cash movement since
         // (same cash rules as the salary view). Otherwise, until then, this cycle's salary cash.
         val creditIdsAll = creditAccountIds()
-        val anchored: Long? = if (s.anchorBalanceMinor != null && s.anchorAt != null)
-            s.anchorBalanceMinor + allCashRows.filter { it.occurredAt > s.anchorAt }.sumOf { flow(it, sc, creditIdsAll) }
-        else null
+        // The starting point is the newest of: a balance the user typed, or the balance the bank itself reported
+        // in a message about the main account (only when that account is the bank's single current account,
+        // so the figure is unambiguous). Every cash movement after that point is then added or subtracted.
+        val smsAnchor: Pair<Long, Long>? = if (sc.all) null else db.accounts().all()
+            .filter { it.id in sc.accountIds && it.mergedIntoId == null && it.kind == AccountKind.BANK }
+            .singleOrNull()?.takeIf { it.reportedBalanceMinor != null && it.reportedBalanceAt != null && it.balanceType != "CREDIT_AVAILABLE" }
+            ?.let { it.reportedBalanceMinor!! to it.reportedBalanceAt!! }
+        val manualAnchor = if (s.anchorBalanceMinor != null && s.anchorAt != null) s.anchorBalanceMinor to s.anchorAt else null
+        val anchor = listOfNotNull(smsAnchor, manualAnchor).maxByOrNull { it.second }
+        val anchorFromSms = anchor != null && anchor === smsAnchor
+        val anchored: Long? = anchor?.let { (bal, at) -> bal + allCashRows.filter { it.occurredAt > at }.sumOf { flow(it, sc, creditIdsAll) } }
         val liquidNow = anchored ?: liquid
         val useSalary = liquidNow == null
         // Salary mode is a cash view: what came in since the salary minus what actually left the user's
@@ -399,7 +409,7 @@ class LedgerRepository @Inject constructor(
             s.savingsReserveMinor + s.emergencyReserveMinor, liquidAccounts, uncounted, sc.card,
             mode = if (useSalary) "salary" else "balance", salaryMinor = salary?.amountMinor, salaryDate = salary?.occurredAt?.toLocalDate(),
             cashInMinor = cashIn, cashOutMinor = cashOut, runningBalances = running,
-            carryOverMinor = liquidNow?.let { it - (cashIn - cashOut) }, anchored = anchored != null,
+            carryOverMinor = liquidNow?.let { it - (cashIn - cashOut) }, anchored = anchored != null, anchorFromSms = anchorFromSms,
         )
     }
 
@@ -478,6 +488,93 @@ class LedgerRepository @Inject constructor(
 
     suspend fun ledgerSince(from: LocalDateTime): List<LedgerTx> =
         scopedSince(from.toMillis()).map { it.toLedger() }
+
+    data class CycleReport(val from: LocalDate, val to: LocalDate, val spentMinor: Long, val previousMinor: Long?, val top: List<Pair<String, Long>>, val text: String)
+
+    /** The salary cycle that just ended (the month before the last salary) compared with the one before it. */
+    suspend fun cycleReport(): CycleReport? {
+        val snap = snapshot()
+        val end = snap.cycleStart
+        val start = end.minusMonths(1)
+        val last = summary(start.atStartOfDay(), end.atStartOfDay())
+        if (last.count == 0) return null
+        val before = summary(start.minusMonths(1).atStartOfDay(), start.atStartOfDay()).takeIf { it.count > 0 }
+        val names = db.categories().all().associate { it.id to it.nameAr }
+        val top = last.byCategory.filterValues { it > 0 }.entries.sortedByDescending { it.value }.take(3).map { (names[it.key] ?: it.key) to it.value }
+        val f = { m: Long -> app.tibyan.ui.components.Fmt.sar(m, false, true) }
+        val text = buildString {
+            append("الشهر اللي راح صرفت ${f(last.netExpenseMinor)}")
+            before?.let {
+                val d = last.netExpenseMinor - it.netExpenseMinor
+                append(if (d > 0) "، أكثر من اللي قبله بـ ${f(d)}" else if (d < 0) "، أقل من اللي قبله بـ ${f(-d)} 👏" else "، نفس اللي قبله")
+            }
+            append(".")
+            if (top.isNotEmpty()) append(" أكبر البنود: " + top.joinToString("، ") { "${it.first} ${f(it.second)}" } + ".")
+        }
+        return CycleReport(start, end, last.netExpenseMinor, before?.netExpenseMinor, top, text)
+    }
+
+    data class Installment(
+        val name: String, val lastMinor: Long, val lastAt: LocalDateTime, val paymentsIn120Days: Int,
+        val nextDue: LocalDate?, val paidThisCycle: Boolean, val remainingMinor: Long?,
+    )
+
+    /** Installments (financing, Tabby, Tamara…) grouped by lender, newest first, with the next expected date. */
+    suspend fun installments(): List<Installment> {
+        val today = LocalDate.now(RIYADH)
+        val cycleStart = snapshot().cycleStart
+        val rows = scopedSince(today.minusDays(120).atStartOfDay().toMillis())
+            .filter { !it.excluded && !it.needsReview && (it.type == "INSTALLMENT" || it.category == "installments") }
+        return rows.groupBy { lenderName(it) }.map { (name, l) ->
+            val sorted = l.sortedBy { it.occurredAt }
+            val last = sorted.last()
+            val gaps = sorted.zipWithNext { a, b -> java.time.Duration.ofMillis(b.occurredAt - a.occurredAt).toDays() }.filter { it in 10..45 }
+            val interval = gaps.sorted().getOrNull(gaps.size / 2) ?: 30L
+            val lastDay = last.occurredAt.toLdt().toLocalDate()
+            val remaining = last.sourceMessageId?.let { db.messages().byId(it)?.body }?.let { body ->
+                Regex("(?:المبلغ المتبقي|المتبقي|Remaining)\\s*[:：]?\\s*([0-9٠-٩][0-9٠-٩,\\.]*)").find(app.tibyan.engine.sms.TextNormalizer.normalize(body))
+                    ?.groupValues?.get(1)?.replace(",", "")?.toBigDecimalOrNull()?.movePointRight(2)?.toLong()
+            }
+            Installment(name, last.amountMinor + last.feesMinor, last.occurredAt.toLdt(), l.size,
+                lastDay.plusDays(interval).takeIf { remaining != 0L }, !lastDay.isBefore(cycleStart), remaining)
+        }.sortedByDescending { it.lastMinor }
+    }
+
+    private fun lenderName(t: TransactionEntity): String {
+        val m = (t.merchant ?: t.counterparty ?: "").lowercase()
+        return when {
+            "tabby" in m || "تابي" in m -> "تابي"
+            "tamara" in m || "تمارا" in m -> "تمارا"
+            "emkan" in m || "امكان" in m || "إمكان" in m -> "إمكان"
+            t.merchant == null -> "قسط تمويل"
+            else -> t.merchant
+        }
+    }
+
+    /**
+     * One movement between the user's own accounts arrives as two messages (e.g. the bank's "paid barq" and
+     * barq's "money added"). For the all-accounts list keep one row per movement: the side on the main
+     * account when there is one, else the earlier message. Rows are matched by same amount, different
+     * account, within 20 minutes, and both must be internal moves.
+     */
+    fun collapseMirrors(rows: List<TransactionEntity>, sc: Scope): List<TransactionEntity> {
+        val internal = rows.filter { it.type == "INTERNAL_TRANSFER" }.sortedBy { it.occurredAt }
+        val hidden = HashSet<Long>()
+        val used = HashSet<Long>()
+        for (a in internal) {
+            if (a.id in used) continue
+            val b = internal.firstOrNull { it.id != a.id && it.id !in used && it.amountMinor == a.amountMinor && it.accountId != a.accountId &&
+                kotlin.math.abs(it.occurredAt - a.occurredAt) <= 20 * 60_000 } ?: continue
+            used += a.id; used += b.id
+            val keep = when {
+                !sc.all && sc.includes(a) -> a
+                !sc.all && sc.includes(b) -> b
+                else -> a
+            }
+            hidden += if (keep === a) b.id else a.id
+        }
+        return if (hidden.isEmpty()) rows else rows.filter { it.id !in hidden }
+    }
 
     private fun now() = System.currentTimeMillis()
 }

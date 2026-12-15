@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">تِبيان</string>
     <string name="tagline">ذكاء يفهم أموالك.</string>
+    <string name="widget_desc">المتبقي حتى الراتب وميزانية اليوم</string>
 </resources>

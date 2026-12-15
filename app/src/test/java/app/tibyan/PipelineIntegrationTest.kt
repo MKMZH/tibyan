@@ -512,6 +512,49 @@ class PipelineIntegrationTest {
         val main = db.transactions().all().filter { it.amountMinor == 5_000L && sc.includes(it) }
         assertEquals(2, main.size)                                                   // top-up out + money back in
         assertEquals(0L, main.sumOf { ledger.flow(it, sc, ledger.creditAccountIds()) })
+        // "All accounts" shows each movement once: top-up (bank side) and the return (bank side); barq's own
+        // round trip inside barq stays as it is (same account).
+        val all = ledger.collapseMirrors(db.transactions().all().filter { it.amountMinor == 5_000L }, sc)
+        assertEquals(4, all.size)
+        assertTrue(main.all { m -> all.any { it.id == m.id } })
+        settings.update { it.copy(primaryCard = null) }
+    }
+
+    @Test fun bankReportedBalanceBecomesTheStartingPointAutomatically() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = SettingsRepository(ctx)
+        val d = now.toLocalDate()
+        for (h in 1..3) feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 10.00\nلـKUDU\n${dd(d)} 0$h:00", ago(d.atTime(h, 0)))
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 20.00\nلـKUDU\nالرصيد: 500.00 SAR\n${dd(d)} 05:00", ago(d.atTime(5, 0)))
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 30.00\nلـKUDU\n${dd(d)} 06:00", ago(d.atTime(6, 0)))
+        pipeline.processQueue()
+        settings.update { it.copy(primaryCard = "9001", anchorBalanceMinor = null, anchorAt = null) }
+        val snap = ledger.snapshot(now)
+        assertTrue(snap.anchorFromSms)
+        assertEquals(47_000L, snap.liquidMinor)                                   // 500 reported, then −30
+        settings.update { it.copy(primaryCard = null) }
+    }
+
+    @Test fun installmentsAndQuickEntryCountOnTheMainAccount() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = SettingsRepository(ctx)
+        val d = now.toLocalDate()
+        for (h in 1..3) feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 10.00\nلـKUDU\n${dd(d)} 0$h:00", ago(d.atTime(h, 0)))
+        for (m in 0..2) {
+            val x = d.minusMonths(m.toLong())
+            feed("AlRajhiBank", "خصم: قسط تمويل 058\nمن: 7700\nالقسط: 700.00 SAR\nالمبلغ المتبقي: ${9000 - m * 700}.00 SAR\n${dd(x)} 00:30", ago(x.atTime(0, 30)))
+        }
+        pipeline.processQueue()
+        settings.update { it.copy(primaryCard = "9001") }
+        val inst = ledger.installments()
+        assertEquals(1, inst.size)
+        assertEquals(70_000L, inst.single().lastMinor)
+        assertEquals(900_000L, inst.single().remainingMinor)                       // from the newest message
+        val before = ledger.snapshot(now).cashOutMinor
+        val acct = db.accounts().all().first { it.id in ledger.scope().accountIds }
+        ledger.addManual(app.tibyan.data.db.TransactionEntity(accountId = acct.id, sourceMessageId = null, type = "CASH_WITHDRAWAL",
+            status = "COMPLETED", amountMinor = 20_000, occurredAt = now.minusMinutes(5).toMillis(), category = "cash"))
+        assertEquals(before + 20_000L, ledger.snapshot(now).cashOutMinor)          // a hand-added ATM withdrawal counts
         settings.update { it.copy(primaryCard = null) }
     }
 

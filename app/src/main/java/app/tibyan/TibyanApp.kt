@@ -17,5 +17,6 @@ class TibyanApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannels(this)
+        app.tibyan.work.Work.scheduleDaily(this)
     }
 }

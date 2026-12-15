@@ -212,6 +212,7 @@ private fun AppNav(onToggleHide: () -> Unit, requestSms: () -> Unit, shared: Str
             composable("ai") { AiCenterScreen(back) }
             composable("about") { AboutScreen(back) }
             composable("cards") { CardsScreen(go, null) }
+            composable("installments") { app.tibyan.ui.screens.InstallmentsScreen(back) }
         }
     }
 }

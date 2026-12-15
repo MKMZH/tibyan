@@ -2,6 +2,7 @@ package app.tibyan.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -166,7 +167,10 @@ val typeNames = mapOf(
 val statusNames = mapOf("COMPLETED" to "مكتملة", "PENDING" to "معلقة", "DECLINED" to "مرفوضة", "REVERSED" to "ملغاة")
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, onClick: () -> Unit) {
+    var quickEdit by remember { mutableStateOf(false) }
+    if (quickEdit) QuickEditDialog(t, onDismiss = { quickEdit = false }, onOpen = onClick)
     val cat = t.category?.let { categories[it] }
     val effect = EffectRules.effect(t.toLedger().copy(excluded = t.excluded))
     val ownIn = t.type == "INTERNAL_TRANSFER" && t.reviewReasons.contains("own_in")
@@ -181,7 +185,7 @@ fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, onClick
         else -> MaterialTheme.colorScheme.onSurface
     }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { quickEdit = true }).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBubble(categoryIcon(cat?.icon), cat?.let { Color(it.color) } ?: MaterialTheme.colorScheme.primary)

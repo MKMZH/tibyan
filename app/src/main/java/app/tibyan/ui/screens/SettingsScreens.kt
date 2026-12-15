@@ -78,7 +78,8 @@ fun SettingsScreen(nav: (String) -> Unit, onBack: () -> Unit, onWiped: () -> Uni
             }
             SectionTitle("الإشعارات")
             TCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-                ToggleRow("إشعار عند تسجيل عمليات جديدة", s.notifyNewTransactions) { v -> vm.update { it.copy(notifyNewTransactions = v) } }
+                ToggleRow("إشعار بعد كل عملية (وكم باقي لك اليوم)", s.notifyNewTransactions) { v -> vm.update { it.copy(notifyNewTransactions = v) } }
+                ToggleRow("ملخص يومي الساعة 9:30 مساءً", s.notifyDailySummary) { v -> vm.update { it.copy(notifyDailySummary = v) } }
                 Muted("الإشعارات لا تعرض المبالغ أو تفاصيل البنك، وتظهر على شاشة القفل كسطر عام فقط.", Modifier.padding(bottom = 10.dp))
             }
             SectionTitle("المظهر")

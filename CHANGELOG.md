@@ -2,6 +2,17 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.10.0
+
+- Quick entry on Home: one tap to add an expense, cash spending, ATM withdrawal, income or a transfer (today / yesterday / 2 days ago). Bank-side entries count in «remaining until salary»; cash spending does not count twice.
+- Balance updates itself: when a bank message about the main account carries its balance, that becomes the starting point automatically (newest of typed or reported).
+- Notifications: after each purchase/income on the main account («صرفت 45 في KUDU • باقي لك اليوم 12»), a high-priority alert when today's budget is exceeded, a daily summary at 9:30 pm, and a once-per-salary report. Amounts only on an unlocked phone. Toggles in Settings.
+- Home-screen widget: remaining until salary and today's budget (masked when «hide amounts» is on).
+- Installments page: each lender (financing, Tabby, Tamara…) with the last payment, next expected date and the remaining balance read from the bank message; Home tile «أقساط الدورة».
+- Report of the previous cycle on Home for 5 days after a salary.
+- Long-press any transaction: change its category in one tap (learned for that shop) or exclude it.
+- «All accounts» shows each move between your own accounts once.
+
 ## 0.9.0
 
 - Mandatory updates from the project's public GitHub releases: on every launch/return the app reads `update.json` from the latest release; a newer version shows a full-screen «حدّث التطبيق الآن» that blocks the app until installed (remembered offline). In-app download with SHA-256 check, then Android's installer; browser fallback. Only github.com links are accepted.
