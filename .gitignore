@@ -1,0 +1,44 @@
+# Build
+.gradle/
+build/
+*/build/
+**/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# ---- Never commit personal / secret material ----
+# Signing keys and their passwords
+*.jks
+*.keystore
+keystore.properties
+signing/
+# Personal databases, backups and exports
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.tibyan-backup
+backups/
+exports/
+# Bank messages and financial data (test fixtures must be synthetic and live in test-fixtures/synthetic/)
+sms-export*/
+*.sms.json
+personal-data/
+# AI model weights (downloaded separately, never bundled)
+*.gguf
+*.bin
+*.safetensors
+models/
+# Local logs
+*.log
+logs/
+.env
+.env.*

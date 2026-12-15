@@ -1,0 +1,198 @@
+# Changelog
+
+All notable changes follow [Semantic Versioning](https://semver.org/).
+
+## 0.9.0
+
+- Mandatory updates from the project's public GitHub releases: on every launch/return the app reads `update.json` from the latest release; a newer version shows a full-screen «حدّث التطبيق الآن» that blocks the app until installed (remembered offline). In-app download with SHA-256 check, then Android's installer; browser fallback. Only github.com links are accepted.
+- `tools/release.sh` builds, signs and publishes a release with its manifest.
+- Repository prepared for publishing: test fixtures and built-in merchant list use synthetic or public data only.
+
+## 0.8.3
+
+- Bottom bar: «حساباتي» moved to Settings; its place is now «المصروفات» (the spending screen).
+
+## 0.8.2
+
+- New app icon: a gold wallet with a sparkle on emerald (also used for themed/monochrome icons).
+
+## 0.8.1
+
+- Transactions: with a main card the list shows the main account only (chip «كل الحسابات» shows everything), so a wallet top-up and its return no longer appear six times across the bank and the wallet.
+- Moves between the user's own accounts are named and signed: «شحن محفظة barq −», «تحويل وارد من حسابك +», «تحويل إلى حسابك −».
+
+## 0.8.0
+
+- Assistant is conversational: it keeps the topic, so short follow-ups work («قللها»، «ليش؟»، «والمطاعم؟»); new answers for «كيف وضعي / الخطة» (pace vs salary, biggest item, tip), «انصحني» (advice from the user's own numbers vs the 3-month average, installment share, subscriptions, today's overspend), cutting subscriptions (most expensive first, yearly saving, duplicate AI tools) and cutting a category; greetings and thanks; every answer offers one-tap follow-up questions; an unclear question gets the closest suggestions instead of a fixed list. Still fully on-device and rule-based: every figure comes from the accounting engine.
+- Dark mode: text on the first-run screens used black on black; the default text colour now follows the theme everywhere.
+
+## 0.7.2
+
+- A mada/visa purchase is never classified as a transfer to a person, even at a shop registered under a person's name or when a rule says so; such shops become «التسوق». The person-name guess was removed.
+- With a main card set, «مصروفات البطاقات» shows the whole main account like Home (financing installments, bills and transfers that carry no card number were missing), so both screens show the same totals; the header names the main card instead of «كل البطاقات».
+
+## 0.7.1
+
+- Transfers to people are labelled «حوالة إلى …» / «حوالة • …».
+- «أكثر المتاجر صرفًا» lists shops only (no people, installments, Tabby/Tamara) with the amount aligned at the end.
+- The bottom bar stays visible on every screen.
+- With a main card set, «مصروفات البطاقات» shows that card only.
+- Home tiles all have the same height.
+
+## 0.7.0
+
+- Main account: after the first import the app asks which card you spend from (credit cards are not offered). Every figure — remaining until salary, spending, categories, assistant — follows that card's account only: its income, its spending, repayments of the same bank's credit cards and top-ups of wallets from it. Other banks, wallets and cards are left out (see «مصروفات البطاقات»). Changing the main account clears the reference balance.
+- Paired own transfers now remember their direction (in/out) so they count correctly on the main account.
+- Automatic merchant classification: a built-in list of common Saudi merchants, name rules (markets, cafés, restaurants, pharmacies, fuel, salons, tailors, stationery…), people's names → transfers, and unknown shops → shopping instead of "other". New category «العناية الشخصية».
+- Tapping a category in «مصروفات البطاقات» lists its transactions.
+- Clearer filter bars (labelled rows, outlined chips with a check mark).
+- The Home tab always returns to the home screen.
+- Pay day on a weekend: Friday moves to Thursday, Saturday moves to Sunday.
+
+## [0.6.2] — 2026-12-14
+### Fixed
+- A utility "bill issued" notice that mentioned "pay with Al Rajhi points" was booked as an Al Rajhi purchase. Institutions are now identified by sender ID only (never by a bank name in the text), and "bill issued / reminder" wordings are notices.
+### Added
+- Automatic re-analysis in the background after every app update (keeps manual/edited transactions, learned rules and the reference balance).
+
+ — 2026-12-14
+### Changed
+- No manual steps for predictable outcomes: large amounts are recorded (flagged only); foreign amounts without a SAR figure get an estimated SAR value from built-in approximate rates (marked "estimated"); older review rows with these reasons are resolved automatically when the app opens.
+- One current account per bank/wallet, merged automatically (credit cards/BNPL stay separate). Removed the merge button and the "accounts awaiting confirmation" banner.
+
+ — 2026-12-14
+### Changed
+- One method, no mode choice: spending is always salary-to-salary; the remaining figure = carry-over from before the salary + money in since − money out since − obligations/reserves. The balance is typed once ever; the carry-over is derived from it and every later movement (same cash rules as the salary view) keeps it current across cycles.
+- Home shows "salary … • carried over …"; Settings shows the reference balance with an option to reset it.
+### Fixed
+- Refunds/reversals reduce money out instead of counting as income in the cash view.
+
+ — 2026-12-14
+### Fixed (from real-world diagnostics)
+- «سداد فاتورة … بطاقة:XXXX;فيزا» is a bill paid WITH the credit card (card debt), not a card repayment; it no longer reduces the salary cash.
+- Money moved from a credit card into the user's account («تحويل من بطاقة … الى حساب») now adds to the salary cash.
+
+ — 2026-12-14
+### Added
+- Diagnostics: the "remaining from salary" cash view row by row (+/−), and redacted message text of payment/transfer rows (long numbers and people's names masked).
+
+ — 2026-12-14
+### Fixed
+- With a main card chosen, "remaining from salary" ignored credit-card repayments and other cash leaving the salary account (they mention another card number). The main card now filters spending statistics only; the salary cash view always counts every outflow since the salary.
+
+ — 2026-12-14
+### Changed
+- Salary-to-salary cycle is the default view: the Home figure, spending tile ("cycle spending since …"), smart note and the assistant's "this month" questions all use the current salary cycle. No balance entry needed; the balance prompt is hidden in this mode (still available via Settings → auto/balance).
+
+ — 2026-12-14
+### Added
+- One-step "type your current balance" on the Home card: picks the main current account, folds the same bank's other current accounts into it (credit cards stay separate), records the balance now and switches the budget to the running balance.
+
+ — 2026-12-14
+### Fixed (from a diagnostics report)
+- Credit-card repayments («سداد … بطاقة») were booked as bills; they are card repayments now, also when the card is known to be a credit card.
+- Amounts like "1234.56" were read as card number "1234".
+- Tamara/Tabby's own installment messages double-counted the bank's debit; they are notices now.
+- Money moved between the user's own accounts (Al Rajhi ↔ Barq …) was income at one end and spending at the other; same amount within an hour between two accounts is now an internal move.
+- "Merge accounts" no longer folds credit cards/BNPL into the current account.
+### Added
+- Running balance: confirm a balance once; the app adds every later movement automatically.
+- Budget mode "auto" (default): running balance when confirmed, otherwise salary-based.
+- Salary mode is a cash view: money in since the salary − money out (debit purchases, transfers, installments, card repayments); credit-card purchases count when the card is repaid. Deficit wording explains it comes from money held before the salary.
+
+ — 2026-12-14
+### Added
+- Full diagnostics report (Settings → About): the exact Home calculation, every income/spending row of the current cycle with type, amount, merchant, card, bank and flags, rows not counted and why, salary candidates, card owners and accounts. People's names are masked; no message text or OTPs. Previewed, then shared as a .txt file.
+
+ — 2026-12-14
+### Added
+- Salary-based budget (new default): the cycle starts on the day the salary actually arrives; available-to-spend = income since the salary − net spending since then − unpaid obligations − reserves. No balance confirmation needed. Balance-based mode remains in Settings.
+- Salary detection without the word «راتب»: the largest incoming payment (≥1,500 SAR) near pay day that repeats (±15%) about a month earlier.
+- Home card shows the salary amount/date it is based on; tapping it shows the full calculation.
+### Changed
+- With a main card, card-less movements on any account of that card's bank (salary, transfers, installments) are included; other cards never are.
+
+ — 2026-12-14
+### Fixed
+- An Al Rajhi card was labelled "D360" / "Barq" because those wallets' top-up messages mention the funding card. Wallet top-ups no longer carry the funding card; each card is owned by the bank where it is used for purchases, and mentions of it in other banks' messages are detached. The main-card scope uses only the owner bank's account.
+- Card pickers hide cards seen fewer than 3 times (old/replaced cards, one-off mentions).
+
+ — 2026-12-14
+### Added
+- Main card (Settings): when chosen, the dashboard, salary-cycle budget, available-to-spend, subscriptions and the assistant use only that card's transactions plus card-less debits on its own account. Other cards are never mixed in. The Home card shows which card is in effect.
+
+ — 2026-12-14
+### Fixed
+- The "uncategorised merchants" list included wallet top-ups and internal moves (e.g. Barq); only real spending is listed now.
+
+ — 2026-12-14
+### Added
+- "Classify all merchants": export the list of uncategorised merchants (names only, no amounts or card numbers), then paste rules back ("STORE => category"); rules apply to all past and future transactions and stay editable.
+- More built-in merchants: Lovable, Cursor, GitHub, Notion, Canva, Adobe, Microsoft, EA, Roblox, Supercell, Dokan, Salla, Zid.
+
+ — 2026-12-14
+### Changed
+- Accounts screen grouped by bank, with "merge into one account" per bank and a collapsed "rare numbers" section (≤2 transactions, no balance) that can be hidden in one tap.
+- The Home banner only counts discovered accounts that matter (a balance or ≥3 transactions).
+
+ — 2026-12-14
+### Fixed
+- Phone numbers (e.g. "اتصل بـ 8001160131") were read as 8-billion amounts: "بـ" is no longer an amount label, long digit runs without currency are never amounts, sanity cap lowered to 100M SAR.
+- Phantom accounts: a message from one bank mentioning another bank's card/account (top-up from card, transfer from account) no longer creates an account at the wrong bank; existing ones are folded automatically.
+
+ — 2026-12-14
+### Fixed (second batch of redacted samples)
+- "خصم تمويل" is an installment; any single debit ≥ 20,000 SAR goes to review.
+- Wallet top-ups (Barq "Money Added", bank purchases at Barq/STC Pay/urpay/tiqmo) are internal moves, not spending.
+- Al Rajhi short "تحويل / اليكترون … الى:1234" layouts are outgoing transfers; to one of the user's own account numbers they become internal transfers.
+- New-device notices and Tamara/Tabby refund notices are informational.
+- Declined transactions never need review (they are never counted).
+- Numbers glued to Latin letters ("S24", "M3") are not amounts.
+- Foreign amounts without a SAR figure (e.g. EUR) consistently go to review instead of being guessed.
+
+ — 2026-12-14
+### Fixed (from redacted review samples)
+- Ads: senders ending in "-AD" and "terms and conditions" phrasing are promotions.
+- Numeric short-code senders (900, 808808 …) are service receipts, not bank messages (prevents double counting).
+- Card statements, Tasaheel installment-plan setup, card activation and maintenance notices are informational.
+- "بطاقة ائتمانية:تحويل من بطاقة … الى حساب" is an internal transfer (not spending); the card is classified as a credit card and its "رصيد" is available credit, never cash.
+- Financing installment: "المبلغ المتبقي" and "إجمالي المبلغ المستحق" lines are no longer read as extra amounts.
+- Dates with one-digit day/month ("26/9/5").
+- "الاثنين" was matched as the currency «ين»; Arabic currency names now need word boundaries.
+- USD-only purchases are estimated in SAR at the 3.75 peg (shown as estimated).
+- Cards ending "المنتهية بـ 1234" are read as card numbers, not amounts.
+
+ — 2026-12-14
+### Fixed
+- Al Rajhi OTP wordings («رمز مؤقت:…», «الرمز:…», «بعدم مشاركة الرمز») were booked as transactions and sent to review. Any labelled code is now treated as OTP and its text is wiped (re-analysis also wipes previously stored ones).
+### Added
+- "Prepare redacted samples": distinct layouts of messages still in review with every digit masked, previewed before sharing.
+
+ — 2026-12-14
+### Added
+- Card spending screen: pick a card (or all cards) and a period (salary cycle, this/last month, 3 months, year) to see net spending, daily average, refunds, categories, top merchants and that card's transactions. Reachable from the Home "month spending" tile and from Accounts.
+
+ — 2026-12-14
+### Fixed
+- Hundreds of false review items and "discovered accounts": notices from stores, delivery apps, telecom and government services that mention an amount were treated as unknown banks. A sender that is not a known institution and gives no card/account evidence is now ignored (the bank's own message records the payment, so this also prevents double counting).
+### Added
+- "Re-analyse all messages" (Import screen): re-runs stored messages through the current engine, keeping manual/edited transactions, confirmed accounts and learned rules.
+- Review screen grouped by source with "approve all" / "exclude all" (with confirmation).
+- More institutions: GIB (meem), Emirates NBD, Barq, tiqmo.
+
+ — 2026-12-14
+### Fixed
+- "Available to spend" could be hugely inflated: balances from auto-discovered, unconfirmed accounts (duplicates, old/closed accounts, financing figures) were summed. Only user-confirmed accounts now count; tapping the card on Home shows exactly which balances were counted and which were not, and why.
+- Financing/loan "remaining" amounts are no longer treated as a liquid balance.
+- Al Rajhi layouts: card after «عبر», account after «من»/«الى», merchant glued to «لـ», Samsung Pay.
+- Learned category rules now apply across branches of the same merchant ("PANDA 178" = "PANDA 52").
+- A card and its account seen in the same message are linked to one account instead of two.
+
+ — 2026-12-14
+### Added
+- Deterministic Arabic/English bank SMS engine: Arabic-Indic digits, multi-currency, OTP/promo filtering, open institution discovery, confidence + evidence.
+- Accounting engine: effect rules, de-duplication, pending→completed, refunds/reversals, salary cycle with weekend shift, daily budget, recurring-payment detection.
+- Encrypted Room/SQLCipher database with Keystore-wrapped key; audit log; learned merchant rules.
+- SMS receiver and resumable inbox import (WorkManager); share/paste intake.
+- Compose UI (RTL, IBM Plex Sans Arabic, emerald/gold, AMOLED dark): onboarding, lock, dashboard, transactions + search, detail/edit, review queue, accounts (confirm/merge/balance), planning (budget, obligations, goals, subscriptions, purchase simulator), assistant, settings, categories, rules, memory, AI center, about.
+- Tests: 28 parser, 15 accounting, 1 end-to-end Robolectric integration.
