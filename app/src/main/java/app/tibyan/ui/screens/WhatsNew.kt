@@ -21,6 +21,13 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(34, "0.11.0", listOf(
+            Item(Icons.Filled.Flag, "«التخطيط» صار لأهدافك: تقدّم كل هدف وكم تحوّش بالشهر عشان توصله."),
+            Item(Icons.Filled.ShoppingCart, "«أقدر أشتري؟»: اكتب السعر ويقول لك هل يناسبك قبل الراتب."),
+            Item(Icons.Filled.TrendingUp, "توقّع وضعك بعد 3 و6 أشهر لو كملت على نفس الصرف."),
+            Item(Icons.Filled.EventRepeat, "الأقساط والالتزامات والاشتراكات كلها في صفحة وحدة."),
+            Item(Icons.Filled.Settings, "إعدادات الراتب انتقلت للإعدادات."),
+        )),
         Version(33, "0.10.0", listOf(
             Item(Icons.Filled.AddCircle, "إدخال سريع من الرئيسية: مصروف، كاش، سحب، دخل أو حوالة بضغطتين."),
             Item(Icons.Filled.AccountBalance, "الرصيد يتحدّث لحاله من رسائل البنك، بدون ما تكتبه."),

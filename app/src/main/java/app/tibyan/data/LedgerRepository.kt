@@ -576,5 +576,18 @@ class LedgerRepository @Inject constructor(
         return if (hidden.isEmpty()) rows else rows.filter { it.id !in hidden }
     }
 
+    data class Forecast(val months: Int, val monthlyIncomeMinor: Long, val monthlyExpenseMinor: Long) {
+        val monthlyNetMinor get() = monthlyIncomeMinor - monthlyExpenseMinor
+    }
+
+    /** Average of the last complete salary cycles (2–3) on the main account; null with less than 2 cycles of data. */
+    suspend fun forecast(): Forecast? {
+        val end = snapshot().cycleStart
+        val cycles = (1..3).map { k -> summary(end.minusMonths(k.toLong()).atStartOfDay(), end.minusMonths(k - 1L).atStartOfDay()) }
+            .takeWhile { it.count > 0 }
+        if (cycles.size < 2) return null
+        return Forecast(cycles.size, cycles.sumOf { it.incomeMinor } / cycles.size, cycles.sumOf { it.netExpenseMinor } / cycles.size)
+    }
+
     private fun now() = System.currentTimeMillis()
 }

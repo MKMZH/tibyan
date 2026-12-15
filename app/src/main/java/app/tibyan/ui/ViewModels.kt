@@ -181,6 +181,7 @@ class PlanningViewModel @Inject constructor(
         .mapLatest { ledger.snapshot() }.state(this, null)
     val recurring: StateFlow<List<RecurringPattern>> = db.transactions().observeCount().mapLatest { ledger.recurring() }.state(this, emptyList())
 
+    val forecast = db.transactions().observeCount().mapLatest { ledger.forecast() }.state(this, null)
     fun saveObligation(o: ObligationEntity) = viewModelScope.launch { db.planning().upsertObligation(o) }
     fun archiveObligation(id: Long) = viewModelScope.launch { db.planning().archiveObligation(id) }
     fun saveGoal(g: GoalEntity) = viewModelScope.launch { db.planning().upsertGoal(g) }

@@ -29,16 +29,20 @@ class InstallmentsViewModel @Inject constructor(private val ledger: LedgerReposi
 
 /** Every installment the main account pays (financing, Tabby, Tamara…), what is next and when. */
 @Composable
-fun InstallmentsScreen(onBack: () -> Unit, vm: InstallmentsViewModel = hiltViewModel()) {
+fun InstallmentsScreen(onBack: () -> Unit, vm: InstallmentsViewModel = hiltViewModel(), plan: app.tibyan.ui.PlanningViewModel = hiltViewModel()) {
     val list by vm.items.collectAsStateWithLifecycle()
+    val obligations by plan.obligations.collectAsStateWithLifecycle()
+    val recurring by plan.recurring.collectAsStateWithLifecycle()
+    var editOb by remember { mutableStateOf<app.tibyan.data.db.ObligationEntity?>(null) }
+    editOb?.let { o -> ObligationDialog(o, onSave = { plan.saveObligation(it); editOb = null }, onArchive = { plan.archiveObligation(o.id); editOb = null }, onDismiss = { editOb = null }) }
     Column(Modifier.fillMaxSize()) {
-        TopBar("الأقساط", onBack)
+        TopBar("الأقساط والالتزامات", onBack)
         val l = list
         when {
             l == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            l.isEmpty() -> EmptyState(Icons.Filled.EventRepeat, "ما فيه أقساط", "ما لقيت أقساط في آخر 4 أشهر على حسابك الأساسي.")
             else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
+                if (l.isEmpty()) item { TCard { Muted("ما لقيت أقساط في آخر 4 أشهر على حسابك الأساسي.") } }
+                else item {
                     TCard {
                         Muted("مجموع الأقساط الشهرية تقريبًا")
                         Text(money(l.sumOf { it.lastMinor }), style = MaterialTheme.typography.headlineSmall)
@@ -60,6 +64,37 @@ fun InstallmentsScreen(onBack: () -> Unit, vm: InstallmentsViewModel = hiltViewM
                     }
                 }
                 item { Muted("التواريخ تقديرية من مواعيد الدفعات السابقة.") }
+
+                item { SectionTitle("التزامات تضيفها بنفسك", "+ إضافة") { editOb = app.tibyan.data.db.ObligationEntity(name = "", kind = app.tibyan.data.db.ObligationKind.INSTALLMENT, installmentMinor = 0) } }
+                if (obligations.isEmpty()) item { TCard { Muted("مثل إيجار أو قسط ما تجيك عنه رسالة. التطبيق يحجز مبلغه من المتبقي لين ينسدد.") } }
+                else items(obligations) { o ->
+                    TCard(onClick = { editOb = o }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(o.name, style = MaterialTheme.typography.titleSmall)
+                                Muted(listOfNotNull(obligationNames[o.kind], o.dueDay?.let { "يوم $it" }).joinToString(" • "))
+                            }
+                            Text(money(o.installmentMinor), style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+
+                item { SectionTitle("الاشتراكات المكتشفة") }
+                if (recurring.isEmpty()) item { TCard { Muted("تطلع هنا إذا تكررت الدفعة لنفس الجهة مرتين.") } }
+                else item {
+                    TCard {
+                        KeyValue("تكلفتها بالسنة تقريبًا", money(recurring.sumOf { it.annualCostMinor }))
+                        recurring.forEach { r ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.label, style = MaterialTheme.typography.titleSmall)
+                                    Muted("كل ${r.intervalDays} يوم • التجديد ${r.nextExpected.format(Fmt.date)}")
+                                }
+                                Text(money(r.lastMinor), style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

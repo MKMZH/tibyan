@@ -2,6 +2,7 @@ package app.tibyan.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,134 +28,95 @@ import app.tibyan.ui.components.*
 import app.tibyan.ui.theme.Gold
 import java.math.BigDecimal
 
-private val obligationNames = mapOf(
+internal val obligationNames = mapOf(
     ObligationKind.INSTALLMENT to "قسط", ObligationKind.BILL to "فاتورة", ObligationKind.SUBSCRIPTION to "اشتراك",
     ObligationKind.LOAN to "قرض / تمويل", ObligationKind.BNPL to "تمارا / تابي", ObligationKind.PERSONAL_DEBT_OWED to "دين عليّ",
     ObligationKind.PERSONAL_DEBT_LENT to "سلفة لي عند شخص", ObligationKind.OTHER to "أخرى",
 )
 
+/**
+ * Planning is about the future only: savings goals, "can I afford it?" and where the current pace leads.
+ * Salary settings live in Settings; fixed payments (installments, bills, subscriptions) in «الأقساط».
+ */
 @Composable
 fun PlanningScreen(nav: (String) -> Unit, vm: PlanningViewModel = hiltViewModel()) {
-    val s by vm.settings.collectAsStateWithLifecycle()
     val snap by vm.snapshot.collectAsStateWithLifecycle()
-    val obligations by vm.obligations.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
-    val recurring by vm.recurring.collectAsStateWithLifecycle()
-    var editOb by remember { mutableStateOf<ObligationEntity?>(null) }
+    val forecast by vm.forecast.collectAsStateWithLifecycle()
     var editGoal by remember { mutableStateOf<GoalEntity?>(null) }
-    var salaryOpen by remember { mutableStateOf(false) }
     var simAmount by remember { mutableStateOf("") }
 
-    Scaffold(topBar = { TopBar("التخطيط المالي") }, containerColor = MaterialTheme.colorScheme.background) { pad ->
+    Scaffold(topBar = { TopBar("التخطيط") }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp)) {
-            item {
-                SectionTitle("دورة الراتب والميزانية", "تعديل") { salaryOpen = true }
-                TCard {
-                    val sn = snap
-                    KeyValue("يوم الراتب", "${s.payDay}" + if (s.shiftWeekendEarlier) " (الجمعة ← الخميس، السبت ← الأحد)" else "")
-                    KeyValue("بداية الدورة الحالية", sn?.cycleStart?.format(Fmt.date))
-                    KeyValue("الراتب القادم", sn?.nextPayDate?.format(Fmt.date))
-                    KeyValue("الرصيد السائل المؤكد", sn?.liquidMinor?.let { money(it) } ?: "غير معروف")
-                    KeyValue("− التزامات غير مسددة", sn?.let { money(it.unpaidObligationsMinor) })
-                    KeyValue("− الادخار", money(s.savingsReserveMinor))
-                    KeyValue("− الطوارئ", money(s.emergencyReserveMinor))
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    KeyValue("= المتاح للصرف", sn?.budget?.let { money(it.freeToSpendMinor) } ?: "—")
-                    KeyValue("÷ الأيام المتبقية", sn?.budget?.days?.toString())
-                    KeyValue("= الميزانية اليومية", sn?.budget?.let { money(it.dailyBudgetMinor) } ?: "—")
-                    sn?.let {
-                        KeyValue("مصروفات هذه الدورة", money(it.cycleSummary.netExpenseMinor))
-                        KeyValue("دخل هذه الدورة", money(it.cycleSummary.incomeMinor))
+            item { SectionTitle("أهدافي", "+ هدف جديد") { editGoal = GoalEntity(name = "", targetMinor = 0) } }
+            if (goals.isEmpty()) item {
+                TCard(onClick = { editGoal = GoalEntity(name = "", targetMinor = 0) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Flag, null, tint = Gold); Spacer(Modifier.width(10.dp))
+                        Column { Text("حدّد أول هدف", style = MaterialTheme.typography.titleSmall); Muted("مثل سيارة، سفرة، أو صندوق طوارئ. أقول لك كم تحتاج تحوّش كل شهر.") }
                     }
                 }
+            } else items(goals.size) { i ->
+                val g = goals[i]
+                val pct = if (g.targetMinor > 0) g.savedMinor.toFloat() / g.targetMinor else 0f
+                TCard(onClick = { editGoal = g }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(Fmt.ltr("${(pct * 100).toInt()}%"), style = MaterialTheme.typography.titleMedium, color = Gold)
+                    }
+                    Gap(6)
+                    LinearProgressIndicator(progress = { pct.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp), color = Gold)
+                    Gap(6)
+                    Muted("${money(g.savedMinor)} من ${money(g.targetMinor)}")
+                    g.targetDate?.let { td ->
+                        val months = java.time.temporal.ChronoUnit.MONTHS.between(java.time.LocalDate.now(app.tibyan.data.RIYADH), td.toLdt().toLocalDate()).coerceAtLeast(1)
+                        Muted("تحتاج تحوّش ${money(((g.targetMinor - g.savedMinor).coerceAtLeast(0)) / months)} بالشهر عشان توصله ${td.toLdt().toLocalDate().format(Fmt.date)}")
+                    }
+                }
+                Gap(10)
             }
 
             item {
-                SectionTitle("محاكي قرار شراء")
+                SectionTitle("أقدر أشتري؟")
                 TCard {
-                    OutlinedTextField(simAmount, { simAmount = it }, Modifier.fillMaxWidth(), label = { Text("المبلغ (ر.س)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(simAmount, { simAmount = it }, Modifier.fillMaxWidth(), label = { Text("كم السعر؟ (ر.س)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                     val price = parseSar(simAmount)
-                    val sn = snap
-                    if (price != null && sn?.budget != null && sn.liquidMinor != null) {
-                        val after = BudgetCalculator.compute(
-                            BudgetInput(sn.liquidMinor - price, sn.unpaidObligationsMinor, s.savingsReserveMinor, s.emergencyReserveMinor, 0, sn.budget.days, sn.todaySpentMinor)
-                        )
+                    val b = snap?.budget
+                    if (price != null && b != null) {
+                        val left = b.freeToSpendMinor - price
+                        val daily = if (b.days > 0) left / b.days else left
                         Gap(8)
-                        KeyValue("الرصيد قبل / بعد", "${money(sn.liquidMinor)} ← ${money(sn.liquidMinor - price)}")
-                        KeyValue("المتاح للصرف بعد الشراء", money(after.freeToSpendMinor))
-                        KeyValue("الميزانية اليومية", "${money(sn.budget.dailyBudgetMinor)} ← ${money(after.dailyBudgetMinor)}")
-                        KeyValue("الأيام حتى الراتب", sn.budget.days.toString())
-                        if (after.isDeficit) Pill("يسبب عجزًا بقيمة ${money(after.deficitMinor)} — الأنسب بعد الراتب", NegativeColor)
-                        else Pill("ممكن دون المساس بالالتزامات والادخار")
+                        KeyValue("المتبقي حتى الراتب", "${money(b.freeToSpendMinor)} ← ${money(left)}")
+                        KeyValue("ميزانيتك اليومية", "${money(b.dailyBudgetMinor)} ← ${money(daily.coerceAtLeast(0))}")
                         Gap(4)
-                        Muted("محاكاة فقط — لا يُسجل شيء في سجلك المالي.")
-                    } else if (price != null) Muted("أكّد رصيد حساباتك أولًا لإجراء المحاكاة.")
+                        when {
+                            left < 0 -> Pill("ما يكفي قبل الراتب، ينقصك ${money(-left)}. الأفضل بعد الراتب.", NegativeColor)
+                            daily < b.dailyBudgetMinor / 2 -> Pill("تقدر، بس بتصير ميزانيتك اليومية ضيقة.", Gold)
+                            else -> Pill("تقدر تشتريه بدون ما يضغط عليك 👍")
+                        }
+                        forecast?.takeIf { it.monthlyNetMinor > 0 && left < 0 }?.let { f ->
+                            Gap(4); Muted("بمعدل توفيرك الحالي تجمع ثمنه خلال ${((price + f.monthlyNetMinor - 1) / f.monthlyNetMinor)} شهر تقريبًا.")
+                        }
+                        Gap(4); Muted("محاكاة فقط، ما يتسجل شي.")
+                    } else if (price != null) Muted("أحتاج الراتب أو رصيدك أول عشان أحسب.")
                 }
             }
 
-            item { SectionTitle("الالتزامات والأقساط والديون", "إضافة") { editOb = ObligationEntity(name = "", kind = ObligationKind.INSTALLMENT, installmentMinor = 0) } }
-            if (obligations.isEmpty()) item { TCard { Muted("أضف أقساطك وفواتيرك الثابتة ليحجزها تِبيان من الراتب تلقائيًا ويربط رسائل سدادها بها.") } }
-            else item {
+            item {
+                SectionTitle("لو كملت على نفس الصرف")
                 TCard {
-                    obligations.forEach { o ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(o.name, style = MaterialTheme.typography.titleSmall)
-                                Muted(listOfNotNull(obligationNames[o.kind], o.dueDay?.let { "يوم $it" }, o.remainingCount?.let { "متبقي $it" }).joinToString(" • "))
-                                o.totalMinor?.takeIf { it > 0 }?.let { total ->
-                                    Gap(4)
-                                    LinearProgressIndicator(progress = { (o.paidMinor.toFloat() / total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-                                    Muted("مسدد ${money(o.paidMinor)} من ${money(total)}")
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(money(o.installmentMinor), style = MaterialTheme.typography.titleSmall)
-                                TextButton(onClick = { editOb = o }) { Text("تعديل") }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle("أهداف الادخار", "إضافة") { editGoal = GoalEntity(name = "", targetMinor = 0) } }
-            if (goals.isEmpty()) item { TCard { Muted("حدد هدفًا مثل شراء سيارة أو صندوق طوارئ. المبالغ المحجوزة لا تُعد مدخرات فعلية حتى تؤكدها.") } }
-            else item {
-                TCard {
-                    goals.forEach { g ->
-                        val pct = if (g.targetMinor > 0) g.savedMinor.toFloat() / g.targetMinor else 0f
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(g.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                TextButton(onClick = { editGoal = g }) { Text("تحديث") }
-                            }
-                            LinearProgressIndicator(progress = { pct.coerceIn(0f, 1f) }, Modifier.fillMaxWidth(), color = Gold)
-                            Muted("${money(g.savedMinor)} من ${money(g.targetMinor)} • ${Fmt.ltr("${(pct * 100).toInt()}%")}" +
-                                (g.targetDate?.let { td ->
-                                    val months = java.time.temporal.ChronoUnit.MONTHS.between(java.time.LocalDate.now(app.tibyan.data.RIYADH), td.toLdt().toLocalDate()).coerceAtLeast(1)
-                                    " • المطلوب شهريًا ${money(((g.targetMinor - g.savedMinor).coerceAtLeast(0)) / months)}"
-                                } ?: ""))
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle("الاشتراكات والمدفوعات الدورية المكتشفة") }
-            if (recurring.isEmpty()) item { TCard { Muted("تظهر هنا بعد تكرار الدفع لنفس الجهة مرتين على الأقل.") } }
-            else item {
-                TCard {
-                    KeyValue("التكلفة السنوية التقديرية", money(recurring.sumOf { it.annualCostMinor }))
-                    recurring.forEach { r ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(r.label, style = MaterialTheme.typography.titleSmall)
-                                Muted("كل ${r.intervalDays} يوم • التجديد المتوقع ${r.nextExpected.format(Fmt.date)}" + if (r.priceChanged) " • تغيّر السعر" else "")
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(money(r.lastMinor), style = MaterialTheme.typography.titleSmall)
-                                if (!r.confirmed) Pill("محتمل", Gold)
-                            }
-                        }
+                    val f = forecast
+                    if (f == null) Muted("أحتاج شهرين على الأقل من العمليات عشان أتوقع.")
+                    else {
+                        KeyValue("متوسط دخلك بالشهر", money(f.monthlyIncomeMinor))
+                        KeyValue("متوسط صرفك بالشهر", money(f.monthlyExpenseMinor))
+                        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                        val net = f.monthlyNetMinor
+                        KeyValue(if (net >= 0) "توفّر بالشهر" else "تصرف أكثر من دخلك بـ", money(kotlin.math.abs(net)))
+                        KeyValue("بعد 3 أشهر", (if (net >= 0) "+" else "−") + money(kotlin.math.abs(net * 3)))
+                        KeyValue("بعد 6 أشهر", (if (net >= 0) "+" else "−") + money(kotlin.math.abs(net * 6)))
+                        Gap(4)
+                        Muted(if (net >= 0) "التوقع من متوسط آخر ${f.months} أشهر. كل ما خففت صرفك، يزيد اللي توفره." else "صرفك أكبر من دخلك. شوف «انصحني» في المساعد وش تقدر تخفف.")
                     }
                 }
             }
@@ -162,18 +124,13 @@ fun PlanningScreen(nav: (String) -> Unit, vm: PlanningViewModel = hiltViewModel(
         }
     }
 
-    editOb?.let { o -> ObligationDialog(o, onSave = { vm.saveObligation(it); editOb = null }, onArchive = { vm.archiveObligation(o.id); editOb = null }, onDismiss = { editOb = null }) }
     editGoal?.let { g -> GoalDialog(g, onSave = { vm.saveGoal(it); editGoal = null }, onDelete = { vm.deleteGoal(g.id); editGoal = null }, onDismiss = { editGoal = null }) }
-    if (salaryOpen) SalaryDialog(s.payDay, s.shiftWeekendEarlier, s.savingsReserveMinor, s.emergencyReserveMinor, onDismiss = { salaryOpen = false }) { d, sh, sv, em ->
-        vm.updateSettings { it.copy(payDay = d, shiftWeekendEarlier = sh, savingsReserveMinor = sv, emergencyReserveMinor = em) }
-        salaryOpen = false
-    }
 }
 
 private fun dec(m: Long) = if (m == 0L) "" else BigDecimal.valueOf(m, 2).stripTrailingZeros().toPlainString()
 
 @Composable
-private fun ObligationDialog(o: ObligationEntity, onSave: (ObligationEntity) -> Unit, onArchive: () -> Unit, onDismiss: () -> Unit) {
+internal fun ObligationDialog(o: ObligationEntity, onSave: (ObligationEntity) -> Unit, onArchive: () -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(o.name) }
     var kind by remember { mutableStateOf(o.kind) }
     var amount by remember { mutableStateOf(dec(o.installmentMinor)) }
@@ -249,7 +206,7 @@ private fun GoalDialog(g: GoalEntity, onSave: (GoalEntity) -> Unit, onDelete: ()
 }
 
 @Composable
-private fun SalaryDialog(day: Int, shift: Boolean, savings: Long, emergency: Long, onDismiss: () -> Unit, onSave: (Int, Boolean, Long, Long) -> Unit) {
+internal fun SalaryDialog(day: Int, shift: Boolean, savings: Long, emergency: Long, onDismiss: () -> Unit, onSave: (Int, Boolean, Long, Long) -> Unit) {
     var d by remember { mutableStateOf(day.toString()) }
     var sh by remember { mutableStateOf(shift) }
     var sv by remember { mutableStateOf(dec(savings)) }

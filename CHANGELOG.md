@@ -2,6 +2,12 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.11.0
+
+- Planning is about the future: savings goals with progress and the monthly amount needed, «أقدر أشتري؟» (works from the remaining-until-salary figure, so no typed balance is needed) and a 3/6-month forecast from the average of the last complete salary cycles.
+- Salary settings (pay day, weekend rule, savings and emergency reserves) moved to Settings.
+- Manual obligations and detected subscriptions moved to the installments page («الأقساط والالتزامات»).
+
 ## 0.10.0
 
 - Quick entry on Home: one tap to add an expense, cash spending, ATM withdrawal, income or a transfer (today / yesterday / 2 days ago). Bank-side entries count in «remaining until salary»; cash spending does not count twice.

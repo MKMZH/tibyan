@@ -29,6 +29,7 @@ import app.tibyan.data.toLdt
 
 @Composable
 fun SettingsScreen(nav: (String) -> Unit, onBack: () -> Unit, onWiped: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+    var salaryOpen by remember { mutableStateOf(false) }
     val s by vm.settings.collectAsStateWithLifecycle()
     var wipeOpen by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<String?>(null) }
@@ -54,6 +55,17 @@ fun SettingsScreen(nav: (String) -> Unit, onBack: () -> Unit, onWiped: () -> Uni
                 }
                 Gap(6)
                 Muted("كل الحسابات في التطبيق (المتبقي حتى الراتب، المصروفات، التصنيفات، المساعد) تتم على حساب هذه البطاقة فقط: ما يدخله وما يخرج منه، ومنه سداد بطاقاتك الائتمانية والتحويل لمحافظك. الحسابات والبطاقات الأخرى لا تدخل في الحساب. لعرض مصروفات بطاقة أخرى اخترها هنا مؤقتًا.")
+            }
+            SectionTitle("الراتب", "تعديل") { salaryOpen = true }
+            TCard {
+                KeyValue("يوم الراتب", "${s.payDay}" + if (s.shiftWeekendEarlier) " (الجمعة ← الخميس، السبت ← الأحد)" else "")
+                KeyValue("ادخار يُحجز من كل راتب", money(s.savingsReserveMinor))
+                KeyValue("مبلغ طوارئ محجوز", money(s.emergencyReserveMinor))
+                Muted("المحجوز ما يدخل في «المتبقي للصرف».")
+            }
+            if (salaryOpen) SalaryDialog(s.payDay, s.shiftWeekendEarlier, s.savingsReserveMinor, s.emergencyReserveMinor, onDismiss = { salaryOpen = false }) { d, sh, sv, em ->
+                vm.update { it.copy(payDay = d, shiftWeekendEarlier = sh, savingsReserveMinor = sv, emergencyReserveMinor = em) }
+                salaryOpen = false
             }
             SectionTitle("البيانات")
             TCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
