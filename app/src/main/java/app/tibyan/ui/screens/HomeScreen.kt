@@ -50,6 +50,8 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
     val primary by vm.primaryCard.collectAsStateWithLifecycle()
     var pickMain by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf<QuickKind?>(null) }
+    val launched by QuickLaunch.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(launched) { launched?.let { quick = it; QuickLaunch.pending.value = null } }
     val report by vm.cycleReport.collectAsStateWithLifecycle()
     quick?.let { k -> QuickEntryDialog(k, onDismiss = { quick = null }) }
     // After the first import: ask once which card the user spends from.

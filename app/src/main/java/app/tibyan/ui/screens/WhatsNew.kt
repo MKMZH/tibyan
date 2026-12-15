@@ -21,6 +21,12 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(35, "0.11.1", listOf(
+            Item(Icons.Filled.Widgets, "ويدجت جديد: أوضح وأكبر، ويكبر خطه مع حجمه."),
+            Item(Icons.Filled.Tune, "إعدادات للويدجت: الشكل (زمردي، داكن، فاتح) ووش يعرض. اضغط عليه ضغطة طويلة واختر «الإعدادات»."),
+            Item(Icons.Filled.AddCircle, "زر «+ مصروف» على الويدجت يفتح الإدخال السريع مباشرة."),
+            Item(Icons.Filled.Info, "إذا تجاوزت ميزانية اليوم يكتبها لك بوضوح بدل الرقم السالب."),
+        )),
         Version(34, "0.11.0", listOf(
             Item(Icons.Filled.Flag, "«التخطيط» صار لأهدافك: تقدّم كل هدف وكم تحوّش بالشهر عشان توصله."),
             Item(Icons.Filled.ShoppingCart, "«أقدر أشتري؟»: اكتب السعر ويقول لك هل يناسبك قبل الراتب."),

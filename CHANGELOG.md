@@ -2,6 +2,11 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.11.1
+
+- Widget redesign: larger, vertically centred text that grows with the widget size; today's budget worded («باقي لك اليوم…» / «تجاوزت ميزانية اليوم بـ…») instead of a bare negative number.
+- Per-widget settings (on add and via long-press → Settings): theme (emerald / dark / light), what to show (both / remaining only / today only), and a «+ مصروف» button that opens quick entry.
+
 ## 0.11.0
 
 - Planning is about the future: savings goals with progress and the monthly amount needed, «أقدر أشتري؟» (works from the remaining-until-salary figure, so no typed balance is needed) and a 3/6-month forecast from the average of the last complete salary cycles.

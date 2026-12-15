@@ -33,6 +33,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import javax.inject.Inject
 
+/** Set when the widget's quick-add button opens the app; Home shows the dialog and clears it. */
+object QuickLaunch { val pending = kotlinx.coroutines.flow.MutableStateFlow<QuickKind?>(null) }
+
 /** The kinds of money movement the user can add by hand in two taps. */
 enum class QuickKind(val label: String, val icon: ImageVector, val hint: String) {
     EXPENSE("مصروف", Icons.Filled.ShoppingBag, "دفعت من حسابك ولم تصل رسالة (يُخصم من المتبقي)."),
