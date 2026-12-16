@@ -21,6 +21,11 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(37, "0.12.1", listOf(
+            Item(Icons.Filled.Shield, "الذكاء الاصطناعي صار يشتغل في مكان منفصل، فلو تعطل ما يقفل التطبيق."),
+            Item(Icons.Filled.Bolt, "الرد العادي يطلع لك فورًا، وبعدها يحسّنه الذكاء الاصطناعي إذا كان شغّال."),
+            Item(Icons.Filled.Memory, "إذا ما اشتغل على معالج الرسوميات، يتحول للمعالج العادي لحاله."),
+        )),
         Version(36, "0.12.0", listOf(
             Item(Icons.Filled.AutoAwesome, "ذكاء اصطناعي حقيقي ومجاني يشتغل على جوالك بدون إنترنت (تجريبي). حمّله من الإعدادات ← الذكاء الاصطناعي."),
             Item(Icons.Filled.VerifiedUser, "كل رد يمر على فحص: الأرقام لازم تكون من حساباتك، وإلا يطلع جواب المحرك المضمون."),

@@ -16,6 +16,8 @@ class TibyanApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The language-model process (":llm") only runs the model: no notifications, no background work.
+        if (Application.getProcessName().endsWith(":llm")) return
         Notifier.createChannels(this)
         app.tibyan.work.Work.scheduleDaily(this)
     }

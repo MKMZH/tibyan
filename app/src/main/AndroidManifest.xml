@@ -44,6 +44,8 @@
             </intent-filter>
         </activity>
 
+        <!-- The on-device language model runs in its own process so a crash there cannot close the app. -->
+        <service android:name=".ai.LlmService" android:process=":llm" android:exported="false" />
         <!-- Optional GPU libraries for the on-device language model (falls back to the CPU without them). -->
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />

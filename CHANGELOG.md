@@ -2,6 +2,12 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.12.1
+
+- Fix: the app closed (and came back at its lock screen) while the AI answered. The model now runs in its own process (`:llm`, bound with waived priority), so a native crash or a memory kill there never takes the app down; context capped at 1024 tokens to use less memory.
+- Crash memory (`AiState`): a death during a GPU answer switches to the CPU; a second one switches the model off until «إعادة المحاولة».
+- The assistant shows the engine's answer immediately and replaces it in place when the model's wording arrives (120 s timeout).
+
 ## 0.12.0
 
 - Charts on «المصروفات»: spending per day against the daily budget, a category donut, and the last salary cycles.

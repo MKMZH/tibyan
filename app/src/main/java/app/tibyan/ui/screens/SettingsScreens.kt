@@ -463,7 +463,15 @@ fun AiCenterScreen(onBack: () -> Unit) {
                 Gap(6)
                 Muted("يخلي المساعد يفهم أي سؤال ويرد بكلام طبيعي. يشتغل بدون إنترنت، والأرقام كلها تجي من حساباتك مو من النموذج.")
                 Gap(8)
-                KeyValue("الحالة", if (installed) "مثبّت ✓" else "غير مثبّت")
+                var crashed by remember { mutableStateOf(app.tibyan.ai.AiState.disabled(ctx)) }
+                KeyValue("الحالة", when { !installed -> "غير مثبّت"; crashed -> "متوقف ⚠️"; else -> "مثبّت ✓" })
+                if (installed && crashed) {
+                    Gap(4)
+                    Muted("النموذج ما قدر يشتغل على جوالك (انقفل مرتين)، فوقّفناه والتطبيق يستخدم المساعد العادي. التطبيق نفسه ما يتأثر.")
+                    TextButton(onClick = { app.tibyan.ai.AiState.reset(ctx); crashed = false; msg = "جرّب تسأل المساعد مرة ثانية." }) { Text("إعادة المحاولة") }
+                } else if (installed && app.tibyan.ai.AiState.gpuCrashed(ctx)) {
+                    Muted("يشتغل على المعالج العادي لأن معالج الرسوميات ما نجح، فبيكون أبطأ شوي.")
+                }
                 KeyValue("النموذج", app.tibyan.ai.LocalModel.NAME)
                 KeyValue("الحجم", app.tibyan.ai.LocalModel.SIZE_LABEL)
                 KeyValue("ذاكرة الجهاز", Fmt.ltr("${mi.totalMem / (1024 * 1024 * 1024)} GB"))
