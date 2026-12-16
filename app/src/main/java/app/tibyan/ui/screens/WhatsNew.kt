@@ -21,6 +21,11 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(36, "0.12.0", listOf(
+            Item(Icons.Filled.AutoAwesome, "ذكاء اصطناعي حقيقي ومجاني يشتغل على جوالك بدون إنترنت (تجريبي). حمّله من الإعدادات ← الذكاء الاصطناعي."),
+            Item(Icons.Filled.VerifiedUser, "كل رد يمر على فحص: الأرقام لازم تكون من حساباتك، وإلا يطلع جواب المحرك المضمون."),
+            Item(Icons.Filled.BarChart, "رسوم بيانية في «المصروفات»: صرفك يوم بيوم مقابل ميزانيتك، وين راحت فلوسك، وآخر الرواتب."),
+        )),
         Version(35, "0.11.1", listOf(
             Item(Icons.Filled.Widgets, "ويدجت جديد: أوضح وأكبر، ويكبر خطه مع حجمه."),
             Item(Icons.Filled.Tune, "إعدادات للويدجت: الشكل (زمردي، داكن، فاتح) ووش يعرض. اضغط عليه ضغطة طويلة واختر «الإعدادات»."),

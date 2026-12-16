@@ -2,6 +2,12 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.12.0
+
+- Charts on «المصروفات»: spending per day against the daily budget, a category donut, and the last salary cycles.
+- Optional on-device AI (beta): LiteRT-LM 0.20.1 runtime with Qwen3.5 2B (Apache-2.0, ~2 GB) downloaded on request from Hugging Face; GPU first, CPU fallback; thinking off. It only rewrites the engine's answer, and `AiGuard` rejects replies with numbers not in the facts, an unconditional "yes you can", loan advice or English text, falling back to the engine's answer. Prompt and guard were tested against the real model (LiteRT-LM Python runtime).
+- Toolchain: Kotlin 2.3.21, AGP 8.13.2, KSP 2.3.15, Hilt 2.58 (+ kotlin-metadata-jvm 2.4.21), Room 2.8.4, coroutines 1.11. APK grows to ~31 MB (AI runtime).
+
 ## 0.11.1
 
 - Widget redesign: larger, vertically centred text that grows with the widget size; today's budget worded («باقي لك اليوم…» / «تجاوزت ميزانية اليوم بـ…») instead of a bare negative number.

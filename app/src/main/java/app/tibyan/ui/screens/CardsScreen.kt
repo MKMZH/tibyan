@@ -22,6 +22,8 @@ import app.tibyan.data.RIYADH
 import app.tibyan.ui.CardPeriod
 import app.tibyan.ui.CardsViewModel
 import app.tibyan.ui.components.*
+import app.tibyan.data.toLedger
+import app.tibyan.data.toLdt
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -35,6 +37,8 @@ fun CardsScreen(nav: (String) -> Unit, onBack: (() -> Unit)?, vm: CardsViewModel
     val cats by vm.categories.collectAsStateWithLifecycle()
     var catFilter by remember { mutableStateOf<String?>(null) }
     val primary by vm.primary.collectAsStateWithLifecycle()
+    val trend by vm.trend.collectAsStateWithLifecycle()
+    val budget by vm.budget.collectAsStateWithLifecycle()
 
     fun cardLabel(last4: String): String =
         listOfNotNull(cards.firstOrNull { it.last4 == last4 }?.institutionName, "•••• $last4").joinToString(" ")
@@ -79,6 +83,45 @@ fun CardsScreen(nav: (String) -> Unit, onBack: (() -> Unit)?, vm: CardsViewModel
                             Gap(6)
                             Pill("$reviewCount عملية على هذه البطاقة تحتاج مراجعة ولم تُحتسب", NegativeColor)
                         }
+                    }
+                }
+
+                // Charts: spending per day in this period, share per category, and the last salary cycles.
+                val today = LocalDate.now(RIYADH)
+                val days = generateSequence(v.from) { it.plusDays(1) }.takeWhile { it.isBefore(minOf(v.toExclusive, today.plusDays(1))) }.toList()
+                if (days.size in 2..62) item {
+                    val perDay = v.txs.filter { !it.excluded && !it.needsReview && it.status == "COMPLETED" &&
+                        app.tibyan.engine.accounting.EffectRules.effect(it.toLedger()).let { e -> e == app.tibyan.engine.accounting.Effect.EXPENSE } }
+                        .groupBy { it.occurredAt.toLdt().toLocalDate() }.mapValues { (_, l) -> l.sumOf { it.amountMinor + it.feesMinor } }
+                    SectionTitle("صرفك يوم بيوم")
+                    TCard {
+                        BarChart(
+                            days.takeLast(31).map { d -> Bar(if (d.dayOfMonth % 5 == 0 || d == today) "${d.dayOfMonth}" else "", perDay[d] ?: 0, d == today) },
+                            guideMinor = budget?.dailyBudgetMinor?.takeIf { it > 0 && period == CardPeriod.CYCLE },
+                            guideLabel = budget?.dailyBudgetMinor?.takeIf { it > 0 && period == CardPeriod.CYCLE }?.let { "ميزانيتك اليومية ${money(it)}" },
+                            highlightPrefix = "اليوم: ",
+                        )
+                        Muted("العمود الغامق = اليوم. الأيام اللي تتعدى الخط صرفت فيها أكثر من ميزانيتك.")
+                    }
+                }
+
+                val slicesSrc = s.byCategory.filterValues { it > 0 }.entries.sortedByDescending { it.value }
+                if (slicesSrc.size >= 2) item {
+                    val top = slicesSrc.take(5)
+                    val rest = slicesSrc.drop(5).sumOf { it.value }
+                    val slices = top.map { (id, amt) -> Slice(cats[id]?.nameAr ?: id, amt, androidx.compose.ui.graphics.Color(cats[id]?.color ?: 0xFF9E9E9E)) } +
+                        (if (rest > 0) listOf(Slice("الباقي", rest, androidx.compose.ui.graphics.Color(0xFFBDBDBD))) else emptyList())
+                    SectionTitle("وين راحت فلوسك")
+                    TCard { DonutChart(slices, s.netExpenseMinor) }
+                }
+
+                if (trend.size >= 2 && period == CardPeriod.CYCLE) item {
+                    SectionTitle("آخر الرواتب")
+                    TCard {
+                        BarChart(trend.mapIndexed { i, (d, v2) -> Bar(Fmt.monthShort(d), v2, i == trend.lastIndex) }, highlightPrefix = "هذا الشهر حتى الآن: ")
+                        val prev = trend[trend.size - 2].second
+                        val avg = trend.dropLast(1).map { it.second }.average().toLong()
+                        Muted("متوسط الشهور اللي قبل ${money(avg)} • الشهر اللي قبل ${money(prev)}")
                     }
                 }
 

@@ -432,29 +432,53 @@ fun MemoryScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
 @Composable
 fun AiCenterScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val am = ctx.getSystemService(android.app.ActivityManager::class.java)
     val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-    Scaffold(topBar = { TopBar("مركز الذكاء الاصطناعي", onBack) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
+    var installed by remember { mutableStateOf(app.tibyan.ai.LocalModel.installed(ctx)) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("تحميل الذكاء الاصطناعي") },
+        text = { Text("بيتحمّل نموذج ${app.tibyan.ai.LocalModel.NAME} (${app.tibyan.ai.LocalModel.SIZE_LABEL}) من Hugging Face. يُفضّل تكون على واي فاي. بعد التحميل يشتغل بدون إنترنت ولا يطلع أي شي من جوالك.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false; progress = 0f; msg = null
+                scope.launch {
+                    runCatching { app.tibyan.ai.LocalModel.download(ctx) { progress = it } }
+                        .onSuccess { installed = true; msg = "تم التحميل ✓ جرّب تسأل المساعد أي سؤال." }
+                        .onFailure { msg = "انقطع التحميل. اضغط مرة ثانية ويكمل من حيث وقف." }
+                    progress = null
+                }
+            }) { Text("تحميل") }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("إلغاء") } },
+    )
+    Scaffold(topBar = { TopBar("الذكاء الاصطناعي", onBack) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)) {
             TCard {
-                Text("حالة النموذج المحلي", style = MaterialTheme.typography.titleMedium)
+                Text("مساعد بالذكاء الاصطناعي على جوالك (تجريبي)", style = MaterialTheme.typography.titleMedium)
                 Gap(6)
-                KeyValue("النموذج المثبت", "لا يوجد بعد")
-                KeyValue("محرك التحليل الحالي", "محرك حتمي (قواعد + تحقق محاسبي) — يعمل بدون إنترنت")
-                KeyValue("ذاكرة الجهاز المتاحة", Fmt.ltr("${mi.availMem / (1024 * 1024)} MB / ${mi.totalMem / (1024 * 1024)} MB"))
-                Gap(6)
-                Muted("في هذا الإصدار يعتمد تحليل الرسائل والمساعد على محرك حتمي مختبر. دمج نموذج GGUF عبر llama.cpp هو المرحلة التالية، ولن يُعلن عن أي نموذج كمختبر قبل قياسه فعليًا على جهازك.")
-            }
-            SectionTitle("النماذج المرشحة (لم تُختبر على الجهاز بعد)")
-            TCard {
-                KeyValue("Qwen2.5-1.5B-Instruct Q4_K_M", "≈ 1.1 GB • Apache-2.0")
-                KeyValue("Qwen3-4B Q4_K_M", "≈ 2.5 GB • Apache-2.0")
-                KeyValue("Gemma 3 (1B / 4B)", "رخصة Gemma — تتطلب مراجعة قبل النشر")
-                Muted("لن يُضمّن أي نموذج داخل APK أو المستودع. التنزيل سيكون منفصلًا مع تحقق SHA-256.")
+                Muted("يخلي المساعد يفهم أي سؤال ويرد بكلام طبيعي. يشتغل بدون إنترنت، والأرقام كلها تجي من حساباتك مو من النموذج.")
+                Gap(8)
+                KeyValue("الحالة", if (installed) "مثبّت ✓" else "غير مثبّت")
+                KeyValue("النموذج", app.tibyan.ai.LocalModel.NAME)
+                KeyValue("الحجم", app.tibyan.ai.LocalModel.SIZE_LABEL)
+                KeyValue("ذاكرة الجهاز", Fmt.ltr("${mi.totalMem / (1024 * 1024 * 1024)} GB"))
+                Gap(10)
+                val p = progress
+                when {
+                    p != null -> { LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()); Gap(4); Muted("جاري التحميل… ${(p * 100).toInt()}%") }
+                    installed -> OutlinedButton(onClick = { app.tibyan.ai.LocalModel.delete(ctx); installed = false; msg = "انحذف النموذج ورجع المساعد للوضع العادي." }, modifier = Modifier.fillMaxWidth()) { Text("حذف النموذج") }
+                    else -> Button(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("تحميل (${app.tibyan.ai.LocalModel.SIZE_LABEL})") }
+                }
+                msg?.let { Gap(6); Muted(it) }
             }
             SectionTitle("الضمانات")
             TCard {
-                Muted("• النموذج لا يحسب الأرقام: كل رقم يأتي من المحرك المحاسبي.\n• نص الرسائل يُعامل كبيانات وليس أوامر.\n• المساعد للقراءة فقط، وأي تعديل يحتاج موافقتك.\n• رموز التحقق لا تصل إلى النموذج أبدًا.")
+                Muted("• النموذج ما يحسب الأرقام: كل رقم يجي من المحرك المحاسبي، والنموذج يصيغ الكلام بس.\n• كل رد يمر على فحص: إذا فيه رقم مو من حساباتك، أو قال «تقدر» بدون سعر، أو اقترح قرض، ينرفض ويطلع لك جواب المحرك.\n• مجاني ومفتوح المصدر (رخصة Apache-2.0).\n• نص الرسائل البنكية ورموز التحقق ما توصل للنموذج.\n• إذا تأخر أو فشل، يطلع لك جواب المحرك العادي.\n• الرد ياخذ عدة ثواني ويستهلك بطارية أكثر وقت التشغيل.")
             }
         }
     }

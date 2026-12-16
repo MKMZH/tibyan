@@ -16,8 +16,8 @@ android {
         applicationId = "app.tibyan"
         minSdk = 29
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.11.1"
+        versionCode = 36
+        versionName = "0.12.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar", "en")
         ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -54,19 +54,21 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             it.maxHeapSize = "2g"
         }
     }
 }
 
 dependencies {
+    // Optional on-device language model (LiteRT-LM). The model file is downloaded only if the user asks.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
     implementation(project(":engine:sms"))
     implementation(project(":engine:accounting"))
 
@@ -91,6 +93,8 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // The AI runtime brings kotlin-stdlib 2.4; Hilt needs a metadata reader that understands it.
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
     implementation(libs.hilt.navigation.compose)
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
@@ -104,4 +108,17 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
+    // Renders composables to images in unit tests (chart previews).
+    testImplementation(platform(libs.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
+// Hilt's aggregating step (hiltJavaCompile*) also reads Kotlin metadata.
+configurations.matching { it.name.startsWith("hiltAnnotationProcessor") || it.name.endsWith("AnnotationProcessorClasspath") }.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
 }

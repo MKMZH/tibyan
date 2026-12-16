@@ -589,5 +589,15 @@ class LedgerRepository @Inject constructor(
         return Forecast(cycles.size, cycles.sumOf { it.incomeMinor } / cycles.size, cycles.sumOf { it.netExpenseMinor } / cycles.size)
     }
 
+    /** Spending of the last [n] salary cycles on the main account, oldest first (the current cycle last). */
+    suspend fun cycleTrend(n: Int = 6): List<Pair<LocalDate, Long>> {
+        val start = snapshot().cycleStart
+        return (n - 1 downTo 0).map { k ->
+            val from = start.minusMonths(k.toLong())
+            val to = if (k == 0) LocalDate.now(RIYADH).plusDays(1) else start.minusMonths(k - 1L)
+            from to summary(from.atStartOfDay(), to.atStartOfDay()).netExpenseMinor
+        }.dropWhile { it.second == 0L }
+    }
+
     private fun now() = System.currentTimeMillis()
 }

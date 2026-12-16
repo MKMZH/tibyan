@@ -44,6 +44,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Optional GPU libraries for the on-device language model (falls back to the CPU without them). -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <!-- Widget settings: opened by the launcher when the widget is added or reconfigured. -->
         <activity android:name=".widget.WidgetConfigActivity" android:exported="true" android:theme="@style/Theme.Tibyan" android:excludeFromRecents="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>

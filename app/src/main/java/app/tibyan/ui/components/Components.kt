@@ -68,6 +68,9 @@ object Fmt {
     val day: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale("ar"))
     val short: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM • HH:mm", Locale("ar"))
     val date: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar"))
+    private val month: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", Locale("ar"))
+    /** Short month name for chart labels (the month the salary cycle started). */
+    fun monthShort(d: java.time.LocalDate): String = d.format(month)
 }
 
 @Composable

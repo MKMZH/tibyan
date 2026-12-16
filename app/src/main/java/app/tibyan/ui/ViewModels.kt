@@ -192,7 +192,11 @@ class PlanningViewModel @Inject constructor(
 data class ChatMessage(val fromUser: Boolean, val text: String, val basis: String? = null, val suggestions: List<String> = emptyList())
 
 @HiltViewModel
-class AssistantViewModel @Inject constructor(private val engine: AssistantEngine, private val db: TibyanDatabase) : ViewModel() {
+class AssistantViewModel @Inject constructor(
+    private val engine: AssistantEngine, private val db: TibyanDatabase,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
+) : ViewModel() {
+    val aiInstalled get() = app.tibyan.ai.LocalModel.installed(appContext)
     val messages = MutableStateFlow(
         listOf(ChatMessage(false, "هلا! أنا مساعدك المالي. أجاوبك من عملياتك اللي على جوالك بس. اسألني بأسلوبك، مثلًا: «كيف وضعي هذا الشهر؟» أو «انصحني».", suggestions = listOf("كيف وضعي هذا الشهر؟", "انصحني", "وين راحت فلوسي؟", "كم أقدر أصرف يوميًا؟")))
     )
@@ -205,7 +209,13 @@ class AssistantViewModel @Inject constructor(private val engine: AssistantEngine
         busy.value = true
         viewModelScope.launch {
             val r = runCatching { engine.answer(q) }.getOrElse { app.tibyan.assistant.AssistantReply("حدث خطأ أثناء التحليل، ولم تتأثر بياناتك.", null) }
-            messages.update { it + ChatMessage(false, r.text, r.basis, r.suggestions) }
+            if (aiInstalled) {
+                // The engine's answer (and, when it did not understand, a summary of the user's month) is the only
+                // source of facts; the model rewrites it as a natural reply. Any failure keeps the engine's text.
+                val facts = if (r.basis == null && r.text.startsWith("ما فهمت")) runCatching { engine.answer("كيف وضعي هذا الشهر").text }.getOrDefault("") else r.text
+                val ai = app.tibyan.ai.LocalModel.rephrase(appContext, q, facts)
+                messages.update { it + ChatMessage(false, ai ?: r.text, if (ai != null) "✨ صياغة الذكاء الاصطناعي • الأرقام من حساباتك" else r.basis, r.suggestions) }
+            } else messages.update { it + ChatMessage(false, r.text, r.basis, r.suggestions) }
             busy.value = false
         }
     }
@@ -339,6 +349,8 @@ class CardsViewModel @Inject constructor(private val db: TibyanDatabase, private
 
     /** The main card from Settings: when set, this screen shows only that card. */
     val primary = settings.settings.map { it.primaryCard }.state(this, null)
+    val trend = combine(db.transactions().observeCount(), settings.settings) { a, b -> a to b }.mapLatest { ledger.cycleTrend() }.state(this, emptyList())
+    val budget = combine(db.transactions().observeCount(), settings.settings) { a, b -> a to b }.mapLatest { ledger.snapshot().budget }.state(this, null)
 
     val view: StateFlow<CardView?> = combine(selected, period, settings.settings) { c, p, s -> Triple(s.primaryCard ?: c, p, s) }.flatMapLatest { (card, p, s) ->
         val today = LocalDate.now(RIYADH)
