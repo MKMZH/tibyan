@@ -2,6 +2,13 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.13.0
+
+- Widget redesign: one size-aware layout. Small: amount + «+ مصروف». Taller: progress of this cycle's spending against its income. Large: «باقي لك اليوم» / «صرفت اليوم» boxes. Wider: «+ كاش» and «+ دخل» buttons that open the matching quick entry. Days badge, themed colours.
+- Assistant: saving goals with an amount («ابغى خطه للمحافظة على 500 ريال في الراتب الجاي», «ادخار 500 …») get a concrete plan (set it aside on salary day, what stays per day, which flexible categories to trim).
+- On-device AI: no longer rewrites answers the engine understood (it was adding wrong content); it answers only questions the engine did not understand, from a facts pack (salary, remaining, daily, top categories, typical month). Removed the few-shot example that leaked into answers.
+- Home «الالتزامات القادمة» opens the installments page; the obligation dialog's delete button reads «حذف الالتزام».
+
 ## 0.12.3
 
 - Fix: SAB «… بمبلغ (001) SAR 100.00 …» was read as 1.00 SAR. A number in brackets, or a zero-padded one, without a currency next to it is never the amount.

@@ -230,8 +230,8 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
 
         snap?.upcomingObligations?.takeIf { it.isNotEmpty() }?.let { list ->
             item {
-                SectionTitle("الالتزامات القادمة", "الكل") { nav("planning") }
-                TCard {
+                SectionTitle("الالتزامات القادمة", "الكل") { nav("installments") }
+                TCard(onClick = { nav("installments") }) {
                     list.take(3).forEach { (o, d) ->
                         Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(o.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

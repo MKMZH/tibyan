@@ -180,7 +180,7 @@ internal fun ObligationDialog(o: ObligationEntity, onSave: (ObligationEntity) ->
         },
         dismissButton = {
             Row {
-                if (o.id != 0L) TextButton(onClick = onArchive) { Text("إنهاء/أرشفة") }
+                if (o.id != 0L) TextButton(onClick = onArchive) { Text("حذف الالتزام", color = MaterialTheme.colorScheme.error) }
                 TextButton(onClick = onDismiss) { Text("إلغاء") }
             }
         },

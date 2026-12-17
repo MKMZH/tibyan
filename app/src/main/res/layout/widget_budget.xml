@@ -1,25 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One layout for every size: BudgetWidget shows more sections as the widget gets bigger. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:gravity="center_vertical"
-    android:layoutDirection="rtl" android:paddingStart="18dp" android:paddingEnd="18dp"
-    android:paddingTop="14dp" android:paddingBottom="14dp"
+    android:orientation="vertical"
+    android:layoutDirection="rtl" android:paddingStart="16dp" android:paddingEnd="16dp"
+    android:paddingTop="14dp" android:paddingBottom="12dp"
     android:background="@drawable/widget_bg">
-    <TextView android:id="@+id/w_label" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textSize="14sp" android:textAlignment="viewStart" android:maxLines="1" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/w_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:textSize="14sp" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/w_days" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textStyle="bold" android:maxLines="1"
+            android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
+            android:background="@drawable/widget_chip_on_dark" />
+    </LinearLayout>
+
+    <FrameLayout android:id="@+id/w_gap1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
     <TextView android:id="@+id/w_main" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:textSize="30sp" android:textStyle="bold" android:textAlignment="viewStart" android:maxLines="1"
-        android:includeFontPadding="false" android:layout_marginTop="2dp" />
+        android:includeFontPadding="false" />
     <TextView android:id="@+id/w_line2" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textSize="15sp" android:textAlignment="viewStart" android:maxLines="1" android:layout_marginTop="4dp" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="10dp">
-        <TextView android:id="@+id/w_days" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:textSize="13sp" android:textAlignment="viewStart" android:maxLines="1" />
-        <TextView android:id="@+id/w_add" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="+ مصروف" android:textSize="14sp" android:textStyle="bold"
-            android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="7dp" android:paddingBottom="7dp"
-            android:background="@drawable/widget_btn_gold" />
+        android:textSize="14sp" android:textAlignment="viewStart" android:maxLines="1" android:layout_marginTop="4dp" />
+
+    <LinearLayout android:id="@+id/w_bar_box" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layout_marginTop="10dp">
+        <ProgressBar android:id="@+id/w_bar" style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent" android:layout_height="7dp"
+            android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_progress" />
+        <TextView android:id="@+id/w_bar_cap" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textAlignment="viewStart" android:maxLines="1" android:layout_marginTop="4dp" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/w_stats" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="10dp">
+        <LinearLayout android:id="@+id/w_s1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_chip_on_dark">
+            <TextView android:id="@+id/w_s1c" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="11sp" android:textAlignment="viewStart" android:maxLines="1" />
+            <TextView android:id="@+id/w_s1v" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="16sp" android:textStyle="bold" android:textAlignment="viewStart" android:maxLines="1" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="8dp" android:layout_height="1dp" />
+        <LinearLayout android:id="@+id/w_s2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_chip_on_dark">
+            <TextView android:id="@+id/w_s2c" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="11sp" android:textAlignment="viewStart" android:maxLines="1" />
+            <TextView android:id="@+id/w_s2v" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="16sp" android:textStyle="bold" android:textAlignment="viewStart" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout android:id="@+id/w_gap2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+    <LinearLayout android:id="@+id/w_actions" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="10dp">
+        <TextView android:id="@+id/w_add" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="+ مصروف" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1"
+            android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/widget_btn_gold" />
+        <FrameLayout android:id="@+id/w_sp1" android:layout_width="6dp" android:layout_height="1dp" />
+        <TextView android:id="@+id/w_cash" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="+ كاش" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1"
+            android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/widget_chip_on_dark" />
+        <FrameLayout android:id="@+id/w_sp2" android:layout_width="6dp" android:layout_height="1dp" />
+        <TextView android:id="@+id/w_income" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="+ دخل" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1"
+            android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/widget_chip_on_dark" />
     </LinearLayout>
 </LinearLayout>

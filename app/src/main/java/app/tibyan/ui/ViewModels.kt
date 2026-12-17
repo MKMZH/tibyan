@@ -211,15 +211,19 @@ class AssistantViewModel @Inject constructor(
             val r = runCatching { engine.answer(q) }.getOrElse { app.tibyan.assistant.AssistantReply("حدث خطأ أثناء التحليل، ولم تتأثر بياناتك.", null) }
             // The engine's answer shows right away; if the model is installed it then rewrites it in place.
             // Any failure (crash of the model process, timeout, rejected by the guard) keeps the engine text.
+            // The engine answers what it understands (reliable, instant). Only a question it did not
+            // understand goes to the on-device model, with the user's figures as the only facts.
+            val notUnderstood = r.basis == null && r.text.startsWith("ما فهمت")
+            val useAi = aiInstalled && notUnderstood
             var slot = -1
-            messages.update { slot = it.size; it + ChatMessage(false, r.text, if (aiInstalled) "✨ الذكاء الاصطناعي يصيغ الرد…" else r.basis, r.suggestions) }
+            messages.update { slot = it.size; it + ChatMessage(false, if (useAi) "لحظة، أفكّر في سؤالك…" else r.text, if (useAi) "✨ الذكاء الاصطناعي" else r.basis, r.suggestions) }
             busy.value = false
-            if (aiInstalled) {
-                val facts = if (r.basis == null && r.text.startsWith("ما فهمت")) runCatching { engine.answer("كيف وضعي هذا الشهر").text }.getOrDefault("") else r.text
+            if (useAi) {
+                val facts = runCatching { engine.factsForModel() }.getOrDefault("")
                 val ai = app.tibyan.ai.LocalModel.rephrase(appContext, q, facts)
                 messages.update { list ->
                     if (slot !in list.indices) list else list.toMutableList().also {
-                        it[slot] = if (ai != null) it[slot].copy(text = ai, basis = "✨ صياغة الذكاء الاصطناعي • الأرقام من حساباتك") else it[slot].copy(basis = r.basis)
+                        it[slot] = if (ai != null) it[slot].copy(text = ai, basis = "✨ الذكاء الاصطناعي • الأرقام من حساباتك") else it[slot].copy(text = r.text, basis = null)
                     }
                 }
             }

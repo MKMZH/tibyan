@@ -32,10 +32,8 @@ class LlmService : Service() {
             1) استخدم فقط الأرقام الموجودة في «المعلومات». لا تخترع رقمًا أو تاريخًا أو تكلفة.
             2) لا تقل «نعم تقدر» أو «لا ما تقدر» إلا إذا كانت المعلومات تحتوي السعر والمتبقي معًا. إذا ما فيه سعر، اذكر المتبقي واسأله كم التكلفة.
             3) إذا المتبقي قليل أو فيه عجز، انصحه بالحذر بوضوح. لا تقترح قرضًا أو قسطًا أو تمويلًا أبدًا.
-            4) جملتين إلى ثلاث فقط. بدون مقدمات.
+            4) جملتين إلى ثلاث فقط. بدون مقدمات. إذا كان كلامه تحية أو شكر، رد عليه بلطف بجملة قصيرة.
         """.trimIndent()
-        private const val EX_Q = "المعلومات:\nالمتبقي للصرف حتى الراتب 240.00 ر.س لمدة 12 يوم.\nالسؤال: هل أقدر أشتري جوال؟"
-        private const val EX_A = "باقي لك 240 ر.س لين الراتب بعد 12 يوم، وهذا مبلغ قليل. كم سعر الجوال؟ أحسب لك هل يناسبك أو الأفضل تنتظر الراتب."
     }
 
     private lateinit var thread: HandlerThread
@@ -74,10 +72,7 @@ class LlmService : Service() {
                 cacheDir = cacheDir.path,
             )
         ).also { it.initialize(); engine = it }
-        val cfg = ConversationConfig(
-            systemInstruction = Contents.of(SYSTEM),
-            initialMessages = listOf(com.google.ai.edge.litertlm.Message.user(EX_Q), com.google.ai.edge.litertlm.Message.model(EX_A)),
-        )
+        val cfg = ConversationConfig(systemInstruction = Contents.of(SYSTEM))
         val out = e.createConversation(cfg).use { conv ->
             // Thinking off: a short direct reply, and much faster on a phone.
             conv.sendMessage("المعلومات:\n$facts\nالسؤال: $question", extraContext = mapOf("enable_thinking" to false))

@@ -21,6 +21,13 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(40, "0.13.0", listOf(
+            Item(Icons.Filled.Widgets, "الودجت الجديدة: تكبر وتصغر وتستغل المساحة، فيها شريط صرف الدورة وباقي اليوم وصرفت اليوم."),
+            Item(Icons.Filled.AddCircle, "أزرار سريعة من الودجت: + مصروف، + كاش، + دخل."),
+            Item(Icons.Filled.Savings, "المساعد يفهم «أبي أوفر 500 من الراتب الجاي» ويعطيك خطة بالأرقام."),
+            Item(Icons.Filled.AutoAwesome, "الذكاء الاصطناعي صار يرد بس على الأسئلة اللي المساعد ما فهمها، بدل ما يغيّر الإجابات الصحيحة."),
+            Item(Icons.Filled.CalendarMonth, "«الالتزامات القادمة» في الرئيسية تفتح صفحة الأقساط، وزر «حذف الالتزام» صار واضح."),
+        )),
         Version(39, "0.12.3", listOf(
             Item(Icons.Filled.BugReport, "إصلاح: رسائل ساب اللي فيها رقم بين قوسين «(001)» كانت تنقرأ 1 ريال بدل المبلغ الحقيقي."),
             Item(Icons.Filled.Refresh, "العمليات اللي أكدتها تتصحح لحالها، وتعديلاتك عليها تبقى."),

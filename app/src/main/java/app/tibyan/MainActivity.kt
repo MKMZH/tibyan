@@ -120,7 +120,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleShare(intent: Intent?) {
-        if (intent?.action == app.tibyan.widget.BudgetWidget.ACTION_QUICK_ADD) app.tibyan.ui.screens.QuickLaunch.pending.value = app.tibyan.ui.screens.QuickKind.EXPENSE
+        if (intent?.action == app.tibyan.widget.BudgetWidget.ACTION_QUICK_ADD) app.tibyan.ui.screens.QuickLaunch.pending.value =
+            runCatching { app.tibyan.ui.screens.QuickKind.valueOf(intent.getStringExtra(app.tibyan.widget.BudgetWidget.EXTRA_KIND) ?: "") }
+                .getOrDefault(app.tibyan.ui.screens.QuickKind.EXPENSE)
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             sharedText.value = intent.getStringExtra(Intent.EXTRA_TEXT)
         }

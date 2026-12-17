@@ -60,6 +60,7 @@ class AssistantEngine @Inject constructor(
             has(q, *reduceWords) && (has(q, "اشتراك") || (topic == "subs" && !has(q, "مطاعم", "قهوه", "قهوة", "تسوق", "بقاله", "بقالة"))) -> reduceSubscriptions()
             has(q, *reduceWords) && (categoryFor(q) ?: topicCats) != null -> reduceCategory(categoryFor(q) ?: topicCats!!, today)
             has(q, "ليش", "ليه", "لماذا", "كيف حسبت", "من وين", "وضح", "فسر") && topic in setOf("remaining", "plan", "daily") -> explainRemaining()
+            has(q, "ادخار", "ادخر", "أدخر", "اوفر", "أوفر", "احافظ", "أحافظ", "محافظه", "محافظة", "احوش", "أحوش", "توفير", "اجمع", "أجمع", "خطه", "خطة") && amount != null -> savingPlan(amount, today)
             has(q, "انصحني", "نصيحه", "نصيحة", "وش اسوي", "وش أسوي", "ساعدني", "كيف اوفر", "كيف أوفر", "كيف ادخر", "كيف أدخر") -> advice(today)
             has(q, "الخطه", "الخطة", "خطتي", "وضعي", "حالتي", "ملخص", "كيف ماشي", "ماشي صح", "اتكلم عن") && !has(q, "بعد", "شهور", "اشهر", "أشهر", "سنه", "سنة", "ادخار") -> myPlan(today)
             has(q, "اقدر اشتري", "أقدر أشتري", "استطيع شراء", "أستطيع شراء", "اشتري", "شراء جهاز", "can i buy") && amount != null -> canBuy(amount)
@@ -368,29 +369,61 @@ class AssistantEngine @Inject constructor(
         return AssistantReply(text, "من قائمة الالتزامات المسجلة")
     }
 
+    /**
+     * "I want to keep X from the next salary": put X aside the day the salary lands, then show what the
+     * month looks like without it (from the typical month), and where to cut if the usual surplus is smaller.
+     */
     private suspend fun savingPlan(target: Long?, today: LocalDate): AssistantReply {
-        val goal = target ?: 100_000
-        val from = today.withDayOfMonth(1).minusMonths(3).atStartOfDay()
-        val to = today.withDayOfMonth(1).atStartOfDay()
-        val s = ledger.summary(from, to)
-        if (s.count == 0) return AssistantReply("أحتاج إلى بيانات شهر كامل على الأقل لاقتراح خطة ادخار مبنية على مصروفاتك.", null)
-        val months = 3
-        val discretionary = setOf("restaurants", "cafes", "shopping", "entertainment", "games", "clothing", "digital_subscriptions", "transport", "other")
+        topic = "saving"
+        val s = ledger.snapshot()
+        val f = ledger.forecast()
+        if (target == null) return AssistantReply("كم تبي تحوّش؟ قل مثلًا «أبي أوفر 500 من الراتب الجاي».", null, listOf("أبي أوفر 500 من الراتب الجاي", "أبي أوفر 1000 بالشهر"))
+        val goal = target
         val names = categoryNames()
-        val avg = s.byCategory.filterKeys { it in discretionary }.mapValues { it.value / months }.filterValues { it > 0 }.entries.sortedByDescending { it.value }
-        var remaining = goal
-        val cuts = mutableListOf<Pair<String, Long>>()
-        for (e in avg) {
-            if (remaining <= 0) break
-            val cut = minOf(e.value * 30 / 100, remaining)
-            if (cut > 0) { cuts += e.key to cut; remaining -= cut }
-        }
         val text = buildString {
-            append("هدف التوفير: ${sar(goal)} شهريًا.\nبناءً على متوسط آخر 3 أشهر، تخفيض 30% من البنود القابلة للتقليل يحقق:")
-            cuts.forEach { (k, v) -> append("\n• ${names[k] ?: k}: وفّر ${sar(v)} (متوسطك ${sar(avg.first { it.key == k }.value)})") }
-            append(if (remaining > 0) "\nهذا يغطي ${sar(goal - remaining)} فقط؛ الباقي يحتاج زيادة دخل أو تقليل التزامات." else "\nالخطة تغطي الهدف بالكامل.")
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, s.nextPayDate)
+            append("خطة توفير ${sar(goal)} من الراتب الجاي (بعد $days يوم، ${s.nextPayDate.format(Fmt.date)}):\n")
+            append("1) يوم ينزل الراتب، حوّل ${sar(goal)} لحساب ثاني أو محفظة ادخار قبل أي صرف.\n")
+            if (f != null && f.monthlyIncomeMinor > 0) {
+                val left = f.monthlyIncomeMinor - f.monthlyExpenseMinor
+                val afterSaving = f.monthlyIncomeMinor - goal
+                append("2) دخلك المعتاد ${sar(f.monthlyIncomeMinor)} وصرفك المعتاد ${sar(f.monthlyExpenseMinor)}.")
+                append(" بعد ما تحوّش يبقى لك ${sar(afterSaving)}، يعني تقريبًا ${sar(afterSaving / 30)} باليوم.\n")
+                if (left >= goal) append("3) هذا يمشي مع صرفك المعتاد بدون ما تغيّر شي 👍")
+                else {
+                    val need = goal - left.coerceAtLeast(0)
+                    append("3) صرفك المعتاد ما يخلي ${sar(goal)}، تحتاج تخفف ${sar(need)}. اقتراحي:")
+                    val from = today.minusMonths(3).atStartOfDay()
+                    val flexible = setOf("restaurants", "cafes", "shopping", "entertainment", "games", "clothing", "digital_subscriptions", "transport", "gifts", "personal_care", "delivery")
+                    val avg = ledger.summary(from, today.plusDays(1).atStartOfDay()).byCategory.filterKeys { it in flexible }
+                        .mapValues { it.value / 3 }.filterValues { it > 0 }.entries.sortedByDescending { it.value }
+                    var rest = need
+                    for (e in avg) {
+                        if (rest <= 0) break
+                        val cut = minOf(e.value * 40 / 100, rest)
+                        if (cut > 0) { append("\n• ${names[e.key] ?: e.key}: خفّف ${sar(cut)} (معدلك ${sar(e.value)} بالشهر)"); rest -= cut }
+                    }
+                    if (rest > 0) append("\n• الباقي ${sar(rest)} صعب توفيره من المصروفات المرنة وحدها، فكّر تقسم الهدف على راتبين.")
+                }
+            } else append("2) أحتاج رواتب مسجلة لشهرين عشان أحسب لك كم يبقى بعد الادخار.")
+            append("\n\nتقدر تضيفه هدف في صفحة «التخطيط» عشان تتابع تقدّمك.")
         }
-        return AssistantReply(text, "متوسط 3 أشهر كاملة • ${s.count} عملية")
+        return AssistantReply(text, "الشهر المعتاد من آخر رواتبك", listOf("انصحني", "كيف أقلل الاشتراكات؟", "كيف وضعي هذا الشهر؟"))
+    }
+
+    /** Everything the model may use when the engine did not understand the question. */
+    suspend fun factsForModel(): String {
+        val s = ledger.snapshot()
+        val names = categoryNames()
+        val f = ledger.forecast()
+        return buildString {
+            s.salaryMinor?.let { append("الراتب: ${sar(it)}.\n") }
+            s.budget?.let { append("المتبقي للصرف حتى الراتب: ${sar(it.freeToSpendMinor)} لمدة ${it.days} يوم، يعني ${sar(it.dailyBudgetMinor)} باليوم.\n") }
+            append("صرف هذه الدورة: ${sar(s.cycleSummary.netExpenseMinor)}. صرف اليوم: ${sar(s.todaySpentMinor)}.\n")
+            val top = s.cycleSummary.byCategory.filterValues { it > 0 }.entries.sortedByDescending { it.value }.take(5)
+            if (top.isNotEmpty()) append("أكبر البنود: " + top.joinToString("، ") { "«${names[it.key] ?: it.key}» ${sar(it.value)}" } + ".\n")
+            f?.let { append("الشهر المعتاد: دخل ${sar(it.monthlyIncomeMinor)}، صرف ${sar(it.monthlyExpenseMinor)}.\n") }
+        }
     }
 
     private suspend fun forecast(question: String, today: LocalDate): AssistantReply {

@@ -490,6 +490,11 @@ class PipelineIntegrationTest {
         val lost = ai.answer("زززز ببب")
         assertTrue(lost.text.contains("ما فهمت") && lost.suggestions.isNotEmpty())
         assertTrue(ai.answer("انصحني").text.startsWith("هذي نصايحي"))
+        // The owner's own wording for a saving goal.
+        val g1 = ai.answer("ابغى خطه للمحافظة على 500 ريال في الراتب الجاي").text
+        assertTrue(g1, g1.contains("خطة توفير") && g1.contains("500"))
+        val g2 = ai.answer("ادخار 500 ريال من الراتب الجاي").text
+        assertTrue(g2, g2.contains("حوّل"))
         settings.update { it.copy(payDay = 27, shiftWeekendEarlier = true) }
     }
 
