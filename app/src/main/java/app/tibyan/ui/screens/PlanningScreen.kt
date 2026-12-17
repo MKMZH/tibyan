@@ -1,5 +1,6 @@
 package app.tibyan.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -116,7 +117,21 @@ fun PlanningScreen(nav: (String) -> Unit, vm: PlanningViewModel = hiltViewModel(
                         KeyValue("بعد 3 أشهر", (if (net >= 0) "+" else "−") + money(kotlin.math.abs(net * 3)))
                         KeyValue("بعد 6 أشهر", (if (net >= 0) "+" else "−") + money(kotlin.math.abs(net * 6)))
                         Gap(4)
-                        Muted(if (net >= 0) "التوقع من متوسط آخر ${f.months} أشهر. كل ما خففت صرفك، يزيد اللي توفره." else "صرفك أكبر من دخلك. شوف «انصحني» في المساعد وش تقدر تخفف.")
+                        Muted(if (net >= 0) "التوقع من شهرك المعتاد في آخر ${f.months} أشهر. كل ما خففت صرفك، يزيد اللي توفره." else "صرفك أكبر من دخلك. شوف «انصحني» في المساعد وش تقدر تخفف.")
+                        if (f.oneOffs.isNotEmpty()) {
+                            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                            Text("مبالغ كبيرة ما حسبتها في المتوسط", style = MaterialTheme.typography.titleSmall)
+                            Muted("أكبر من دخل شهر كامل، فغالبًا مو مصروف متكرر. اضغط عليها وتأكد: إذا كانت تحويل لحسابك أو رقم غلط، استبعدها.")
+                            f.oneOffs.take(5).forEach { t ->
+                                Row(Modifier.fillMaxWidth().clickable { nav("tx/${t.id}") }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(t.merchant ?: t.beneficiary ?: t.counterparty ?: "عملية", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                        Muted(t.occurredAt.toLdt().toLocalDate().format(Fmt.date))
+                                    }
+                                    Text(money(t.amountMinor), style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                        }
                     }
                 }
             }

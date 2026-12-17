@@ -558,6 +558,27 @@ class PipelineIntegrationTest {
         settings.update { it.copy(primaryCard = null) }
     }
 
+    @Test fun forecastIgnoresOneHugePayment() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = SettingsRepository(ctx)
+        val pay = now.toLocalDate().minusDays(2)
+        settings.update { it.copy(payDay = pay.dayOfMonth, shiftWeekendEarlier = false) }
+        for (m in 0..3) {
+            val d = pay.minusMonths(m.toLong())
+            feed("AlRajhiBank", "إيداع راتب\nالمبلغ: 10,000.00 ريال\nإلى حساب: **7700\n${dd(d)} 01:00", ago(d.atTime(1, 0)))
+            for (k in 1..3) feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 2000.00\nلـSHOP$k\n${dd(d.plusDays(k.toLong()))} 10:00", ago(d.plusDays(k.toLong()).atTime(10, 0)))
+        }
+        // One transfer of 300,000 to another account in one of the past cycles.
+        val big = pay.minusMonths(1).plusDays(10)
+        feed("AlRajhiBank", "حوالة محلية صادرة\nمبلغ:SAR 300000\nالى:9999\nمن:7700\n${dd(big)} 12:00", ago(big.atTime(12, 0)))
+        pipeline.processQueue()
+        settings.update { it.copy(primaryCard = "9001") }
+        val f = ledger.forecast()!!
+        assertEquals(600_000L, f.monthlyExpenseMinor)                    // the usual 6,000, not ~106,000
+        assertEquals(30_000_000L, f.oneOffs.single().amountMinor)
+        settings.update { it.copy(primaryCard = null, payDay = 27, shiftWeekendEarlier = true) }
+    }
+
     @Test fun noManualReviewOrMergingNeeded() = runBlocking {
         val d = now.toLocalDate()
         feed("barq app", "حوالة واردة داخلية\n50.00 SAR\nحساب المرسل: **9800\n${d} 08:00", ago(d.atTime(8, 0)))

@@ -576,17 +576,38 @@ class LedgerRepository @Inject constructor(
         return if (hidden.isEmpty()) rows else rows.filter { it.id !in hidden }
     }
 
-    data class Forecast(val months: Int, val monthlyIncomeMinor: Long, val monthlyExpenseMinor: Long) {
+    data class Forecast(
+        val months: Int, val monthlyIncomeMinor: Long, val monthlyExpenseMinor: Long,
+        /** Very large single payments left out of the monthly average (shown so the user can check them). */
+        val oneOffs: List<TransactionEntity> = emptyList(),
+    ) {
         val monthlyNetMinor get() = monthlyIncomeMinor - monthlyExpenseMinor
     }
 
-    /** Average of the last complete salary cycles (2–3) on the main account; null with less than 2 cycles of data. */
+    /**
+     * Typical month from the last complete salary cycles (2–3) on the main account; null with less data.
+     * A single payment bigger than a month's income (a transfer to savings, a car, a misread message…) is
+     * not a monthly habit: it is left out of the average and listed, and the median month is used, so one
+     * such event cannot multiply the forecast.
+     */
     suspend fun forecast(): Forecast? {
         val end = snapshot().cycleStart
-        val cycles = (1..3).map { k -> summary(end.minusMonths(k.toLong()).atStartOfDay(), end.minusMonths(k - 1L).atStartOfDay()) }
-            .takeWhile { it.count > 0 }
+        val sc = scope()
+        val ranges = (1..3).map { k -> end.minusMonths(k.toLong()).atStartOfDay() to end.minusMonths(k - 1L).atStartOfDay() }
+        val rows = ranges.map { (a, b) -> db.transactions().between(a.toMillis(), b.toMillis()).filter(sc::includes) }
+        val sums = ranges.zip(rows).map { (r, l) -> Summaries.summarize(l.map { it.toLedger() }, r.first, r.second) }
+        val cycles = sums.withIndex().takeWhile { it.value.count > 0 }.map { it.index }
         if (cycles.size < 2) return null
-        return Forecast(cycles.size, cycles.sumOf { it.incomeMinor } / cycles.size, cycles.sumOf { it.netExpenseMinor } / cycles.size)
+        val income = cycles.sumOf { sums[it].incomeMinor } / cycles.size
+        val threshold = maxOf(income, 500_000L)            // at least 5,000 SAR
+        val big = cycles.flatMap { i -> rows[i] }.filter { t ->
+            app.tibyan.engine.accounting.EffectRules.effect(t.toLedger()) == app.tibyan.engine.accounting.Effect.EXPENSE &&
+                t.amountMinor + t.feesMinor > threshold
+        }
+        val bigIds = big.map { it.id }.toSet()
+        val perCycle = cycles.map { i -> (sums[i].netExpenseMinor - rows[i].filter { it.id in bigIds }.sumOf { it.amountMinor + it.feesMinor }).coerceAtLeast(0) }.sorted()
+        val typical = if (perCycle.size % 2 == 1) perCycle[perCycle.size / 2] else (perCycle[perCycle.size / 2 - 1] + perCycle[perCycle.size / 2]) / 2
+        return Forecast(cycles.size, income, typical, big.sortedByDescending { it.amountMinor })
     }
 
     /** Spending of the last [n] salary cycles on the main account, oldest first (the current cycle last). */

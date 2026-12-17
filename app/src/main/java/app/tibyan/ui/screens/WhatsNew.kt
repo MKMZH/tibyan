@@ -21,6 +21,10 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(38, "0.12.2", listOf(
+            Item(Icons.Filled.TrendingUp, "توقّع «لو كملت على نفس الصرف» صار يحسب شهرك المعتاد، وما يتأثر بمبلغ كبير لمرة وحدة."),
+            Item(Icons.Filled.Search, "المبالغ الكبيرة اللي ما انحسبت تطلع لك تحت التوقع، وتقدر تفتحها وتتأكد منها."),
+        )),
         Version(37, "0.12.1", listOf(
             Item(Icons.Filled.Shield, "الذكاء الاصطناعي صار يشتغل في مكان منفصل، فلو تعطل ما يقفل التطبيق."),
             Item(Icons.Filled.Bolt, "الرد العادي يطلع لك فورًا، وبعدها يحسّنه الذكاء الاصطناعي إذا كان شغّال."),

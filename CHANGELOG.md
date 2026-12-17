@@ -2,6 +2,10 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.12.2
+
+- Fix: the 3/6-month forecast showed a monthly spending of ~110,000 SAR. One payment bigger than a month's income (a transfer to another account, a large purchase, a misread amount) inflated the average. Such single payments are now left out of the typical month (median of the last cycles) and listed under the forecast, each opening its transaction to check or exclude.
+
 ## 0.12.1
 
 - Fix: the app closed (and came back at its lock screen) while the AI answered. The model now runs in its own process (`:llm`, bound with waived priority), so a native crash or a memory kill there never takes the app down; context capped at 1024 tokens to use less memory.
