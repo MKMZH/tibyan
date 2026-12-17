@@ -124,6 +124,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE (:card IS NULL OR cardLast4 = :card) AND occurredAt >= :from AND occurredAt < :to ORDER BY occurredAt DESC")
     fun observeByCard(card: String?, from: Long, to: Long): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE sourceMessageId = :messageId AND manual = 1 LIMIT 1")
+    suspend fun manualForMessage(messageId: Long): TransactionEntity?
+
     /** Removes automatically booked rows; rows the user created or edited (manual = 1) are kept. */
     @Query("DELETE FROM transactions WHERE manual = 0")
     suspend fun deleteAutomatic()
@@ -219,6 +222,9 @@ interface AuditDao {
 
     @Query("SELECT * FROM audit_log WHERE transactionId = :txId ORDER BY at DESC")
     fun observeFor(txId: Long): Flow<List<AuditEntity>>
+
+    @Query("SELECT DISTINCT field FROM audit_log WHERE transactionId = :txId AND actor = 'user'")
+    suspend fun userEditedFields(txId: Long): List<String>
 }
 
 @Dao

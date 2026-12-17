@@ -2,6 +2,11 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.12.3
+
+- Fix: SAB «… بمبلغ (001) SAR 100.00 …» was read as 1.00 SAR. A number in brackets, or a zero-padded one, without a currency next to it is never the amount.
+- Re-analysis now refreshes rows the user had confirmed or edited (keeps one row, corrects fields the user did not change, audit entry «system»), instead of keeping the old misread value.
+
 ## 0.12.2
 
 - Fix: the 3/6-month forecast showed a monthly spending of ~110,000 SAR. One payment bigger than a month's income (a transfer to another account, a large purchase, a misread amount) inflated the average. Such single payments are now left out of the typical month (median of the last cycles) and listed under the forecast, each opening its transaction to check or exclude.

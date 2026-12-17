@@ -579,6 +579,21 @@ class PipelineIntegrationTest {
         settings.update { it.copy(primaryCard = null, payDay = 27, shiftWeekendEarlier = true) }
     }
 
+    @Test fun reanalysisFixesAMisreadAmountTheUserHadConfirmed() = runBlocking {
+        val d = now.toLocalDate()
+        feed("SAB", "شراء عبر نقاط البيع\nباستخدام بطاقة الأول مدى-أثير (5800) بمبلغ (001) SAR 100.00 لدى ALDREES 866 في: ${d.dayOfMonth.toString().padStart(2, '0')}-${d.monthValue.toString().padStart(2, '0')}-${d.year} 10:54:35.", ago(d.atTime(10, 55)))
+        pipeline.processQueue()
+        val t = db.transactions().all().single()
+        // Simulate the old misread (1.00) confirmed by the user, then an update that re-analyses everything.
+        db.transactions().update(t.copy(amountMinor = 100, manual = true))
+        ledger.edit(t.copy(amountMinor = 100, manual = true), t.copy(amountMinor = 100, manual = true, note = "ok"), learn = false)
+        pipeline.resetForReanalysis(); pipeline.processQueue()
+        val after = db.transactions().all()
+        assertEquals(1, after.size)                                        // still one row, not two
+        assertEquals(10_000L, after.single().amountMinor)                  // corrected to 100.00
+        assertEquals("ok", after.single().note)                            // the user's own edit is kept
+    }
+
     @Test fun noManualReviewOrMergingNeeded() = runBlocking {
         val d = now.toLocalDate()
         feed("barq app", "حوالة واردة داخلية\n50.00 SAR\nحساب المرسل: **9800\n${d} 08:00", ago(d.atTime(8, 0)))

@@ -429,4 +429,11 @@ class FinancialMessageParserTest {
         val r = p("SE", "مرحبا محمد،\nصدرت فاتورة حسابك 30000000000 بمبلغ 92.24 ريال.\n\nللاطلاع والسداد عبر تطبيق السعودية للطاقة:\nhttps://www.se.com.sa/app\n\nيمكنك دفع فاتورتك بنقاط قطاف من stc أو مكافأة من الراجحي عبر التطبيق.")
         assertEquals(MessageKind.NON_FINANCIAL, r.kind)
     }
+
+    @Test fun sabCodeInBracketsIsNotTheAmount() {
+        val r = p("SAB", "شراء عبر نقاط البيع\nباستخدام بطاقة الأول مدى-أثير (5800) بمبلغ (001) SAR 100.00 لدى ALDREES 866 في: 17-11-2026 16:54:35.")
+        assertEquals(Amount(10_000, "SAR"), r.amount)
+        assertEquals("5800", r.cardLast4)
+        assertTrue(r.merchant.orEmpty().startsWith("ALDREES"))
+    }
 }

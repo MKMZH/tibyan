@@ -316,6 +316,13 @@ class FinancialMessageParser(
             val window = f.substring(maxOf(lineStart, prevEnd, s - 35), s)
             val labelled = has(f.substring(maxOf(lineStart, s - 14), s), Keywords.amountLabel)
             if (currency == null && !labelled) continue
+            if (currency == null) {
+                // A code in brackets ("بمبلغ (001) SAR 100.00" at SAB) or a zero-padded number ("001") is never
+                // the amount; the real amount carries its currency right next to it.
+                val after = if (e < f.length) f[e] else ' '
+                if (before == '(' && after == ')') continue
+                if (m.value.length > 1 && m.value[0] == '0' && m.value[1].isDigit()) continue
+            }
             // Phone numbers / references: long digit runs with no currency and no decimals are never amounts.
             if (currency == null && !m.value.contains('.') && m.value.replace(",", "").length >= 9) continue
             val minor = Currencies.toMinor(m.value, currency ?: "SAR") ?: continue

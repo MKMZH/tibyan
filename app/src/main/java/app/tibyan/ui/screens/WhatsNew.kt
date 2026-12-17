@@ -21,6 +21,10 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(39, "0.12.3", listOf(
+            Item(Icons.Filled.BugReport, "إصلاح: رسائل ساب اللي فيها رقم بين قوسين «(001)» كانت تنقرأ 1 ريال بدل المبلغ الحقيقي."),
+            Item(Icons.Filled.Refresh, "العمليات اللي أكدتها تتصحح لحالها، وتعديلاتك عليها تبقى."),
+        )),
         Version(38, "0.12.2", listOf(
             Item(Icons.Filled.TrendingUp, "توقّع «لو كملت على نفس الصرف» صار يحسب شهرك المعتاد، وما يتأثر بمبلغ كبير لمرة وحدة."),
             Item(Icons.Filled.Search, "المبالغ الكبيرة اللي ما انحسبت تطلع لك تحت التوقع، وتقدر تفتحها وتتأكد منها."),

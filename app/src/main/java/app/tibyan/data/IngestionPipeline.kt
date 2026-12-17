@@ -202,6 +202,24 @@ class IngestionPipeline @Inject constructor(
                 db.accounts().all().any { it.accountSuffix == p.toAccountSuffix }
             ) tx = tx.copy(type = TxType.INTERNAL_TRANSFER.name)
             val categorized = tx.copy(category = ledger.categorize(tx.merchant, TxType.valueOf(tx.type)))
+            // Re-analysis of a message the user already confirmed or edited: keep their row, but refresh what
+            // the reader got wrong before (e.g. an amount misread) unless they changed that field themselves.
+            db.transactions().manualForMessage(m.id)?.let { old ->
+                val edited = db.audit().userEditedFields(old.id).toSet()
+                val fixed = old.copy(
+                    amountMinor = if ("amount" in edited) old.amountMinor else categorized.amountMinor,
+                    feesMinor = if ("amount" in edited) old.feesMinor else categorized.feesMinor,
+                    type = if ("type" in edited) old.type else categorized.type,
+                    merchant = if ("merchant" in edited) old.merchant else categorized.merchant,
+                    cardLast4 = old.cardLast4 ?: categorized.cardLast4,
+                )
+                if (fixed != old) {
+                    db.transactions().update(fixed.copy(updatedAt = System.currentTimeMillis()))
+                    if (fixed.amountMinor != old.amountMinor) db.audit().insert(app.tibyan.data.db.AuditEntity(transactionId = old.id, field = "amount", oldValue = old.amountMinor.toString(), newValue = fixed.amountMinor.toString(), actor = "system"))
+                }
+                db.messages().update(m.copy(kind = p.kind.name, state = "PROCESSED"))
+                return@withTransaction Result.DUPLICATE
+            }
             val outcome = ledger.book(categorized)
             db.messages().update(m.copy(kind = p.kind.name, state = "PROCESSED"))
             when {
