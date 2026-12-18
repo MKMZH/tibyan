@@ -21,6 +21,10 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(41, "0.13.1", listOf(
+            Item(Icons.Filled.Widgets, "الودجت الكبيرة صارت ممتلئة: خط أكبر ومربعات وأزرار أكبر بدل الفراغات."),
+            Item(Icons.Filled.CalendarMonth, "إصلاح: عملية انقرأ تاريخها بيوم بعد وصول الرسالة فما انحسبت في مصروفات اليوم. صار التاريخ ما يتعدى وقت وصول الرسالة، والعمليات القديمة تتصحح لحالها."),
+        )),
         Version(40, "0.13.0", listOf(
             Item(Icons.Filled.Widgets, "الودجت الجديدة: تكبر وتصغر وتستغل المساحة، فيها شريط صرف الدورة وباقي اليوم وصرفت اليوم."),
             Item(Icons.Filled.AddCircle, "أزرار سريعة من الودجت: + مصروف، + كاش، + دخل."),

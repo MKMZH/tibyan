@@ -25,15 +25,15 @@ import java.io.File
 class WidgetRenderTest {
     @Test fun renderSizes() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        WidgetPrefs.prefs(ctx).edit().putBoolean("has", true).putLong("remaining", 324_050).putLong("today", 11_570)
-            .putLong("days", 28).putLong("cashIn", 1_000_000).putLong("cashOut", 620_000).putLong("spentToday", 4_500).putBoolean("hide", false).commit()
+        WidgetPrefs.prefs(ctx).edit().putBoolean("has", true).putLong("remaining", 31_850).putLong("today", 1_450)
+            .putLong("days", 14).putLong("cashIn", 1_000_000).putLong("cashOut", 620_000).putLong("spentToday", 900).putBoolean("hide", false).commit()
         val m = AppWidgetManager.getInstance(ctx)
         val out = File("build/widget-previews").apply { mkdirs() }
         val d = ctx.resources.displayMetrics.density
         data class S(val name: String, val w: Int, val h: Int, val theme: WidgetPrefs.Theme)
         for ((name, w, h, theme) in listOf(
             S("small", 180, 110, WidgetPrefs.Theme.EMERALD), S("medium", 260, 170, WidgetPrefs.Theme.DARK),
-            S("tall", 260, 210, WidgetPrefs.Theme.EMERALD), S("large", 340, 250, WidgetPrefs.Theme.EMERALD), S("large_light", 340, 250, WidgetPrefs.Theme.LIGHT))) {
+            S("tall", 260, 210, WidgetPrefs.Theme.EMERALD), S("large", 340, 250, WidgetPrefs.Theme.EMERALD), S("phone", 362, 258, WidgetPrefs.Theme.EMERALD), S("large_light", 340, 250, WidgetPrefs.Theme.LIGHT))) {
             val id = shadowOf(m).createWidget(BudgetWidget::class.java, R.layout.widget_budget)
             WidgetPrefs.save(ctx, id, WidgetPrefs.Config(theme, WidgetPrefs.Show.BOTH, true))
             m.updateAppWidgetOptions(id, Bundle().apply {

@@ -436,4 +436,22 @@ class FinancialMessageParserTest {
         assertEquals("5800", r.cardLast4)
         assertTrue(r.merchant.orEmpty().startsWith("ALDREES"))
     }
+
+    @Test fun aDateAfterTheMessageArrivedIsNeverUsed() {
+        // Synthetic: the SMS arrives 10 Dec 15:00 but its text points to the next day.
+        val r = p("SAB", "شراء عبر نقاط البيع\nبطاقة مدى (5800) بمبلغ SAR 25.00 لدى TEST CAFE في: 11-12-2026 14:37")
+        assertEquals(Amount(2_500, "SAR"), r.amount)
+        assertEquals(now, r.occurredAt)
+        val same = p("SAB", "شراء عبر نقاط البيع\nبطاقة مدى (5800) بمبلغ SAR 25.00 لدى TEST CAFE في: 10-12-2026 14:37")
+        assertEquals(LocalDateTime.of(2026, 12, 10, 14, 37), same.occurredAt)
+    }
+
+    @Test fun rajhiPosDatedTheNextDayUsesArrival() {
+        // Synthetic copy of the shape: yy/MM/dd that points to the day after the SMS arrived (10 Dec 15:00).
+        val r = p("AlRajhiBank", "شراء PoS\nعبر9001;مدى-سامسونج باي\nبـSR 25\nلـTEST CAFE\n14:37 26/12/11")
+        assertEquals(Amount(2_500, "SAR"), r.amount)
+        assertEquals(now.toLocalDate(), r.occurredAt?.toLocalDate())
+        val ok = p("AlRajhiBank", "شراء PoS\nعبر9001;مدى-سامسونج باي\nبـSR 12\nلـTEST CAFE\n10:31 26/12/09")
+        assertEquals(LocalDateTime.of(2026, 12, 9, 10, 31), ok.occurredAt)
+    }
 }

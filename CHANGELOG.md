@@ -2,6 +2,11 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.13.1
+
+- Parser: a date later than the SMS arrival is never used (falls back to arrival time); a date may no longer be "tomorrow". Re-analysis also refreshes the date of confirmed rows unless the user edited it. Fixes a purchase shown on the next day and missing from today's spending.
+- Widget: on big sizes text, badge, stat boxes, progress bar and buttons scale with the widget (up to 1.5x) instead of leaving empty bands.
+
 ## 0.13.0
 
 - Widget redesign: one size-aware layout. Small: amount + «+ مصروف». Taller: progress of this cycle's spending against its income. Large: «باقي لك اليوم» / «صرفت اليوم» boxes. Wider: «+ كاش» and «+ دخل» buttons that open the matching quick entry. Days badge, themed colours.

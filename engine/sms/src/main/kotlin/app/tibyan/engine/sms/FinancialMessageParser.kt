@@ -387,7 +387,9 @@ class FinancialMessageParser(
             if (h in 0..23 && min in 0..59) LocalTime.of(h, min) else null
         }
         val best = candidates.minByOrNull { kotlin.math.abs(ChronoUnit.DAYS.between(it, received.toLocalDate())) }
-        return (best?.let { LocalDateTime.of(it, time ?: received.toLocalTime().withSecond(0).withNano(0)) }) to spans
+        // A purchase cannot be dated after the day its SMS arrived: such a date is a misread, so use the arrival time.
+        val at = best?.let { LocalDateTime.of(it, time ?: received.toLocalTime().withSecond(0).withNano(0)) }
+        return (if (at != null && at.toLocalDate().isAfter(received.toLocalDate())) received.withSecond(0).withNano(0) else at) to spans
     }
 
     private fun MatchResult.g(i: Int) = groupValues[i].toInt()
@@ -396,7 +398,7 @@ class FinancialMessageParser(
         try { LocalDate.of(y, m, d) } catch (e: Exception) { null }
 
     private fun plausible(d: LocalDate, received: LocalDate) =
-        !d.isAfter(received.plusDays(1)) && !d.isBefore(received.minusDays(400))
+        !d.isAfter(received) && !d.isBefore(received.minusDays(400))
 
     // ---------------------------------------------------------------- labelled values
 

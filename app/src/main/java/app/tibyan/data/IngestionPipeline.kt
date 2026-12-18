@@ -212,6 +212,7 @@ class IngestionPipeline @Inject constructor(
                     type = if ("type" in edited) old.type else categorized.type,
                     merchant = if ("merchant" in edited) old.merchant else categorized.merchant,
                     cardLast4 = old.cardLast4 ?: categorized.cardLast4,
+                    occurredAt = if ("date" in edited || "occurredAt" in edited) old.occurredAt else categorized.occurredAt,
                 )
                 if (fixed != old) {
                     db.transactions().update(fixed.copy(updatedAt = System.currentTimeMillis()))

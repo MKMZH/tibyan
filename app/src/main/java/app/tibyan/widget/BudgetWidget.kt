@@ -63,7 +63,7 @@ class BudgetWidget : AppWidgetProvider() {
         private fun sar(m: Long) = Fmt.sar(m, false, false)
 
         /** Which parts fit, from the widget's size in dp (launchers report min/max; portrait uses minWidth x maxHeight). */
-        data class Fit(val line2: Boolean, val bar: Boolean, val stats: Boolean, val actions: Int, val big: Float, val shortLabel: Boolean, val wideCaption: Boolean)
+        data class Fit(val line2: Boolean, val bar: Boolean, val stats: Boolean, val actions: Int, val big: Float, val shortLabel: Boolean, val wideCaption: Boolean, val scale: Float = 1f)
 
         fun fit(widthDp: Int, heightDp: Int): Fit = Fit(
             line2 = heightDp >= 140,
@@ -73,6 +73,8 @@ class BudgetWidget : AppWidgetProvider() {
             big = when { heightDp >= 240 -> 38f; heightDp >= 140 -> 30f; else -> 24f },
             shortLabel = widthDp < 220,
             wideCaption = widthDp >= 300,
+            // A big widget grows its text and boxes instead of leaving empty bands.
+            scale = if (heightDp >= 240) minOf(heightDp / 195f, widthDp / 260f, 1.5f).coerceAtLeast(1f) else 1f,
         )
 
         private fun quick(context: Context, kind: String, code: Int) = PendingIntent.getActivity(context, code,
@@ -119,7 +121,21 @@ class BudgetWidget : AppWidgetProvider() {
                     else -> sar(remaining)
                 }
                 v.setTextViewText(R.id.w_main, main)
-                v.setTextViewTextSize(R.id.w_main, TypedValue.COMPLEX_UNIT_SP, if (!has) 20f else f.big)
+                val k = f.scale
+                val sp = { id: Int, base: Float -> v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, base * k) }
+                // The amount gets as big as the width allows for its length.
+                v.setTextViewTextSize(R.id.w_main, TypedValue.COMPLEX_UNIT_SP, if (!has) 20f * k else minOf(f.big * k, if (main.length > 9) 44f else 54f))
+                sp(R.id.w_label, 14f); sp(R.id.w_days, 12f); sp(R.id.w_line2, 14f); sp(R.id.w_bar_cap, 12f)
+                listOf(R.id.w_s1c, R.id.w_s2c).forEach { sp(it, 11.5f) }
+                listOf(R.id.w_s1v, R.id.w_s2v).forEach { sp(it, 17f) }
+                listOf(R.id.w_add, R.id.w_cash, R.id.w_income).forEach { sp(it, 13.5f) }
+                if (k > 1f) {
+                    val p = { d: Float -> (d * k * context.resources.displayMetrics.density).toInt() }
+                    v.setViewPadding(R.id.w_days, p(10f), p(3f), p(10f), p(3f))
+                    listOf(R.id.w_s1, R.id.w_s2).forEach { v.setViewPadding(it, p(10f), p(9f), p(10f), p(9f)) }
+                    listOf(R.id.w_add, R.id.w_cash, R.id.w_income).forEach { v.setViewPadding(it, 0, p(9f), 0, p(9f)) }
+                    if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.w_bar, 7f * k, TypedValue.COMPLEX_UNIT_DIP)
+                }
 
                 // Second line: today's budget in plain words (never a bare negative number). On big widgets the
                 // stat boxes say it, so the line only remains for the overspent warning.
