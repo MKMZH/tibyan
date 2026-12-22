@@ -610,6 +610,82 @@ class LedgerRepository @Inject constructor(
         return Forecast(cycles.size, income, typical, big.sortedByDescending { it.amountMinor })
     }
 
+    /** How much a category may be trimmed in the monthly plan. */
+    enum class PlanKind(val maxCut: Int, val label: String) { FIXED(0, "ثابت"), ESSENTIAL(10, "أساسي"), FLEXIBLE(40, "مرن") }
+
+    data class PlanLine(val category: String, val name: String, val kind: PlanKind, val lastMinor: Long, val planMinor: Long, val spentNowMinor: Long)
+
+    data class SpendingPlan(
+        val from: LocalDate, val to: LocalDate, val incomeMinor: Long, val lastSpentMinor: Long, val targetMinor: Long,
+        /** What the plan lets the user spend this cycle (all categories). */
+        val planTotalMinor: Long,
+        /** Savings the plan reaches; less than the target when the target is not realistic. */
+        val reachableMinor: Long,
+        /** Extra money beyond the target if the user simply repeats last cycle. */
+        val extraMinor: Long,
+        val dailyFlexibleMinor: Long, val days: Int,
+        val lines: List<PlanLine>,
+        val oneOffs: List<TransactionEntity>,
+    ) {
+        val reachesTarget get() = reachableMinor >= targetMinor
+    }
+
+    /**
+     * The ideal spending for the current salary cycle, built from the previous one: fixed payments stay,
+     * essentials may lose up to 10%, flexible spending up to 40%, cut in proportion to their size until the
+     * saving target fits in the income. Single payments bigger than the income are left out (not a habit).
+     */
+    suspend fun spendingPlan(targetMinor: Long): SpendingPlan? {
+        val snap = snapshot()
+        val start = snap.cycleStart
+        val prevFrom = start.minusMonths(1)
+        val sc = scope()
+        val rows = db.transactions().between(prevFrom.atStartOfDay().toMillis(), start.atStartOfDay().toMillis()).filter(sc::includes)
+        val last = Summaries.summarize(rows.map { it.toLedger() }, prevFrom.atStartOfDay(), start.atStartOfDay())
+        if (last.count == 0) return null
+        val income = snap.salaryMinor ?: last.incomeMinor
+        if (income <= 0) return null
+        val threshold = maxOf(income, 500_000L)
+        val big = rows.filter { t ->
+            app.tibyan.engine.accounting.EffectRules.effect(t.toLedger()) == app.tibyan.engine.accounting.Effect.EXPENSE &&
+                t.amountMinor + t.feesMinor > threshold
+        }
+        val byCat = last.byCategory.toMutableMap()
+        big.forEach { t -> val c = t.category ?: "other"; byCat[c] = ((byCat[c] ?: 0) - t.amountMinor - t.feesMinor).coerceAtLeast(0) }
+        val names = db.categories().all().associate { it.id to it.nameAr }
+        val now = snap.cycleSummary.byCategory
+        val base = byCat.filterValues { it > 0 }.map { (c, v) -> c to v }
+        val lastTotal = base.sumOf { it.second }
+        val need = (lastTotal + targetMinor - income).coerceAtLeast(0)
+        val capacity = base.associate { (c, v) -> c to v * planKind(c).maxCut / 100 }
+        // Flexible first, then essentials, each in proportion to what it can give.
+        val cut = HashMap<String, Long>()
+        var rest = need
+        for (k in listOf(PlanKind.FLEXIBLE, PlanKind.ESSENTIAL)) {
+            if (rest <= 0) break
+            val group = capacity.filter { planKind(it.key) == k && it.value > 0 }
+            val cap = group.values.sum()
+            if (cap <= 0) continue
+            val take = minOf(rest, cap)
+            group.forEach { (c, v) -> cut[c] = v * take / cap }
+            rest -= group.keys.sumOf { cut[it] ?: 0 }
+        }
+        val lines = base.map { (c, v) -> PlanLine(c, names[c] ?: c, planKind(c), v, v - (cut[c] ?: 0), now[c] ?: 0) }
+            .sortedWith(compareBy<PlanLine> { it.kind.ordinal }.thenByDescending { it.lastMinor })
+        val planTotal = lines.sumOf { it.planMinor }
+        val reachable = (income - planTotal).coerceAtLeast(0)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(start, snap.nextPayDate).toInt().coerceAtLeast(1)
+        val flexible = lines.filter { it.kind != PlanKind.FIXED }.sumOf { it.planMinor }
+        return SpendingPlan(start, snap.nextPayDate, income, lastTotal, targetMinor, planTotal, minOf(reachable, maxOf(targetMinor, reachable)),
+            (reachable - targetMinor).coerceAtLeast(0), flexible / days, days, lines, big)
+    }
+
+    private fun planKind(c: String) = when (c) {
+        "installments", "obligations", "electricity", "water", "internet", "telecom", "insurance", "government", "bank_fees", "education" -> PlanKind.FIXED
+        "grocery", "fuel", "health", "transport", "home", "car_maintenance", "digital_subscriptions" -> PlanKind.ESSENTIAL
+        else -> PlanKind.FLEXIBLE
+    }
+
     /** Spending of the last [n] salary cycles on the main account, oldest first (the current cycle last). */
     suspend fun cycleTrend(n: Int = 6): List<Pair<LocalDate, Long>> {
         val start = snapshot().cycleStart

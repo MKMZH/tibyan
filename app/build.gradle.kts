@@ -16,8 +16,8 @@ android {
         applicationId = "app.tibyan"
         minSdk = 29
         targetSdk = 35
-        versionCode = 41
-        versionName = "0.13.1"
+        versionCode = 42
+        versionName = "0.14.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("ar", "en")
         ksp { arg("room.schemaLocation", "$projectDir/schemas") }

@@ -584,6 +584,32 @@ class PipelineIntegrationTest {
         settings.update { it.copy(primaryCard = null, payDay = 27, shiftWeekendEarlier = true) }
     }
 
+    @Test fun monthlyPlanTrimsFlexibleSpendingFirst() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = SettingsRepository(ctx)
+        val pay = now.toLocalDate().minusDays(2)
+        settings.update { it.copy(payDay = pay.dayOfMonth, shiftWeekendEarlier = false) }
+        val prev = pay.minusMonths(1)
+        for (d in listOf(prev, pay)) feed("AlRajhiBank", "إيداع راتب\nالمبلغ: 8,000.00 ريال\nإلى حساب: **7700\n${dd(d)} 01:00", ago(d.atTime(1, 0)))
+        val x = prev.plusDays(3)
+        feed("AlRajhiBank", "خصم: قسط تمويل 058\nمن: 7700\nالقسط: 3000.00 SAR\nالمبلغ المتبقي: 30000.00 SAR\n${dd(x)} 06:00", ago(x.atTime(6, 0)))
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 1500.00\nلـKFC\n${dd(x)} 13:00", ago(x.atTime(13, 0)))
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 1000.00\nلـPANDA\n${dd(x)} 18:00", ago(x.atTime(18, 0)))
+        pipeline.processQueue()
+        settings.update { it.copy(primaryCard = "9001") }
+        val p = ledger.spendingPlan(300_000)!!
+        assertEquals(800_000L, p.incomeMinor)
+        assertEquals(550_000L, p.lastSpentMinor)
+        assertEquals(100_000L, p.lines.first { it.category == "restaurants" }.planMinor)   // 1,500 → 1,000
+        assertEquals(100_000L, p.lines.first { it.category == "grocery" }.planMinor)       // untouched
+        assertEquals(300_000L, p.lines.first { it.category == "installments" }.planMinor)  // fixed
+        assertTrue(p.reachesTarget)
+        val hard = ledger.spendingPlan(400_000)!!
+        assertFalse(hard.reachesTarget)
+        assertEquals(320_000L, hard.reachableMinor)                                         // 600 + 100 is all that can go
+        settings.update { it.copy(primaryCard = null, payDay = 27, shiftWeekendEarlier = true) }
+    }
+
     @Test fun reanalysisFixesAMisreadAmountTheUserHadConfirmed() = runBlocking {
         val d = now.toLocalDate()
         feed("SAB", "شراء عبر نقاط البيع\nباستخدام بطاقة الأول مدى-أثير (5800) بمبلغ (001) SAR 100.00 لدى ALDREES 866 في: ${d.dayOfMonth.toString().padStart(2, '0')}-${d.monthValue.toString().padStart(2, '0')}-${d.year} 10:54:35.", ago(d.atTime(10, 55)))

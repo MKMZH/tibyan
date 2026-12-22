@@ -182,6 +182,12 @@ class PlanningViewModel @Inject constructor(
     val recurring: StateFlow<List<RecurringPattern>> = db.transactions().observeCount().mapLatest { ledger.recurring() }.state(this, emptyList())
 
     val forecast = db.transactions().observeCount().mapLatest { ledger.forecast() }.state(this, null)
+
+    /** Saving target for the monthly plan; starts from the amount reserved each salary (or 500 SAR). */
+    val planTarget = MutableStateFlow<Long?>(null)
+    val plan = combine(db.transactions().observeCount(), settingsRepo.settings, planTarget) { _, s, t -> t ?: s.savingsReserveMinor.takeIf { it > 0 } ?: 50_000L }
+        .mapLatest { t -> t to ledger.spendingPlan(t) }.state(this, null)
+    fun reserveForPlan(t: Long) = viewModelScope.launch { settingsRepo.update { it.copy(savingsReserveMinor = t) } }
     fun saveObligation(o: ObligationEntity) = viewModelScope.launch { db.planning().upsertObligation(o) }
     fun archiveObligation(id: Long) = viewModelScope.launch { db.planning().archiveObligation(id) }
     fun saveGoal(g: GoalEntity) = viewModelScope.launch { db.planning().upsertGoal(g) }

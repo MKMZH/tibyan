@@ -155,7 +155,10 @@ object LiveAlerts {
         if (settings.current().lastSalaryReport == key) return
         settings.update { it.copy(lastSalaryReport = key) }
         val r = ledger.cycleReport() ?: return
-        Notifier.salaryReport(context, r.text)
+        val target = settings.current().savingsReserveMinor.takeIf { it > 0 } ?: 50_000L
+        val plan = runCatching { ledger.spendingPlan(target) }.getOrNull()
+        val tip = plan?.let { "\nخطة هذا الشهر: عشان توفر ${sar(target)} اصرف بحدود ${sar(it.planTotalMinor)}، يعني ${sar(it.dailyFlexibleMinor)} باليوم. التفاصيل في «التخطيط»." } ?: ""
+        Notifier.salaryReport(context, r.text + tip)
     }
 }
 

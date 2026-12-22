@@ -46,9 +46,12 @@ fun PlanningScreen(nav: (String) -> Unit, vm: PlanningViewModel = hiltViewModel(
     val forecast by vm.forecast.collectAsStateWithLifecycle()
     var editGoal by remember { mutableStateOf<GoalEntity?>(null) }
     var simAmount by remember { mutableStateOf("") }
+    val planState by vm.plan.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { TopBar("التخطيط") }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp)) {
+            item { PlanCard(planState, settings.savingsReserveMinor, onTarget = { vm.planTarget.value = it }, onReserve = vm::reserveForPlan, nav = nav) }
             item { SectionTitle("أهدافي", "+ هدف جديد") { editGoal = GoalEntity(name = "", targetMinor = 0) } }
             if (goals.isEmpty()) item {
                 TCard(onClick = { editGoal = GoalEntity(name = "", targetMinor = 0) }) {
@@ -140,6 +143,65 @@ fun PlanningScreen(nav: (String) -> Unit, vm: PlanningViewModel = hiltViewModel(
     }
 
     editGoal?.let { g -> GoalDialog(g, onSave = { vm.saveGoal(it); editGoal = null }, onDelete = { vm.deleteGoal(g.id); editGoal = null }, onDismiss = { editGoal = null }) }
+}
+
+/** «خطة الصرف لهذا الشهر»: last cycle's spending, trimmed so the chosen saving fits, followed live. */
+@Composable
+internal fun PlanCard(state: Pair<Long, app.tibyan.data.LedgerRepository.SpendingPlan?>?, reserved: Long, onTarget: (Long) -> Unit, onReserve: (Long) -> Unit, nav: (String) -> Unit) {
+    val target = state?.first ?: 50_000L
+    val p = state?.second
+    var custom by remember { mutableStateOf("") }
+    var all by remember { mutableStateOf(false) }
+    SectionTitle("خطة الصرف لهذا الشهر")
+    TCard {
+        Muted("مبنية على صرفك في الشهر اللي راح. اختر كم تبي توفر:")
+        Gap(6)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(50_000L, 100_000L, 200_000L).forEach { v ->
+                FilterChip(selected = target == v, onClick = { custom = ""; onTarget(v) }, label = { Text(money(v).replace(".00", "")) })
+            }
+        }
+        OutlinedTextField(custom, { custom = it; parseSar(it)?.let(onTarget) }, Modifier.fillMaxWidth(), label = { Text("مبلغ آخر (ر.س)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+        Gap(8)
+        if (p == null) { Muted("أحتاج الراتب وشهر كامل من العمليات قبله عشان أبني الخطة."); return@TCard }
+        KeyValue("دخلك (الراتب)", money(p.incomeMinor))
+        KeyValue("صرفك الشهر اللي راح", money(p.lastSpentMinor))
+        KeyValue("اصرف هذا الشهر بحدود", money(p.planTotalMinor))
+        KeyValue("للصرف اليومي (بدون الثابت)", money(p.dailyFlexibleMinor))
+        Gap(6)
+        when {
+            p.lastSpentMinor + p.targetMinor <= p.incomeMinor ->
+                Pill("لو صرفت مثل الشهر اللي راح توفر ${money(p.targetMinor)}" + if (p.extraMinor > 0) " ويزيد لك ${money(p.extraMinor)} 👍" else " 👍")
+            p.reachesTarget -> Pill("توفر ${money(p.targetMinor)} لو التزمت بالأرقام اللي تحت.", Gold)
+            else -> Pill("الهدف كبير على صرفك الحالي. أقصى توفير واقعي ${money(p.reachableMinor)} بدون ما تخفف الأساسيات أكثر.", NegativeColor)
+        }
+        Gap(10)
+        Text("حسب البند", style = MaterialTheme.typography.titleSmall)
+        Muted("الشهر اللي راح ← المقترح • والشريط يبيّن صرفك من بداية هذا الشهر")
+        val shown = if (all) p.lines else p.lines.take(8)
+        shown.forEach { l ->
+            Gap(8)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(l.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Muted(l.kind.label); Spacer(Modifier.width(8.dp))
+                Text(if (l.planMinor == l.lastMinor) money(l.planMinor) else "${money(l.lastMinor)} ← ${money(l.planMinor)}", style = MaterialTheme.typography.bodyMedium,
+                    color = if (l.planMinor < l.lastMinor) Gold else MaterialTheme.colorScheme.onSurface)
+            }
+            if (l.planMinor > 0) {
+                val r = l.spentNowMinor.toFloat() / l.planMinor
+                Gap(3)
+                LinearProgressIndicator(progress = { r.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(5.dp), color = if (r > 1f) NegativeColor else MaterialTheme.colorScheme.primary)
+                if (r > 1f) Muted("تعديت المقترح بـ ${money(l.spentNowMinor - l.planMinor)}")
+            }
+        }
+        if (p.lines.size > 8) TextButton(onClick = { all = !all }) { Text(if (all) "أقل" else "كل البنود (${p.lines.size})") }
+        if (p.oneOffs.isNotEmpty()) { Gap(4); Muted("ما حسبت ${p.oneOffs.size} مبلغ كبير لمرة وحدة (أكبر من الراتب).") }
+        Gap(8)
+        if (reserved == p.targetMinor) Pill("محجوز ${money(reserved)} من كل راتب، وينخصم من المتبقي تلقائيًا ✓")
+        else Button(onClick = { onReserve(p.targetMinor) }, Modifier.fillMaxWidth()) { Text("احجز ${money(p.targetMinor)} من كل راتب") }
+        Muted("الحجز ينقص «المتبقي للصرف» عشان ميزانيتك اليومية تمشي على الخطة.")
+    }
 }
 
 private fun dec(m: Long) = if (m == 0L) "" else BigDecimal.valueOf(m, 2).stripTrailingZeros().toPlainString()

@@ -2,6 +2,11 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.14.0
+
+- Planning: «خطة الصرف لهذا الشهر». Built from the previous salary cycle per category (one-off payments bigger than the salary left out). The user picks a saving (500 / 1,000 / 2,000 or any amount); fixed items stay, flexible spending is trimmed first (up to 40%), then essentials (up to 10%). Shows the cycle total, the daily amount for non-fixed spending, whether the target is reachable (else the most that is), and per category last → suggested with live progress this cycle. One tap reserves the amount from every salary (existing savings reserve, so the daily budget follows the plan).
+- Salary notification adds this month's plan (target, cycle limit, per day).
+
 ## 0.13.1
 
 - Parser: a date later than the SMS arrival is never used (falls back to arrival time); a date may no longer be "tomorrow". Re-analysis also refreshes the date of confirmed rows unless the user edited it. Fixes a purchase shown on the next day and missing from today's spending.

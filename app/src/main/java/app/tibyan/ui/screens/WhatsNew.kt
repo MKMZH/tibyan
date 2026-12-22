@@ -21,6 +21,11 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(42, "0.14.0", listOf(
+            Item(Icons.Filled.Savings, "خطة الصرف لهذا الشهر في «التخطيط»: اختر كم تبي توفر (500، 1000، أو أي مبلغ) وتعطيك الصرف المقترح لكل بند من صرفك في الشهر اللي راح."),
+            Item(Icons.Filled.Insights, "تتابع صرفك على الخطة طول الشهر، وتنبهك إذا تعديت بند."),
+            Item(Icons.Filled.Notifications, "أول ما ينزل الراتب يوصلك إشعار فيه خطة الشهر وكم تصرف باليوم."),
+        )),
         Version(41, "0.13.1", listOf(
             Item(Icons.Filled.Widgets, "الودجت الكبيرة صارت ممتلئة: خط أكبر ومربعات وأزرار أكبر بدل الفراغات."),
             Item(Icons.Filled.CalendarMonth, "إصلاح: عملية انقرأ تاريخها بيوم بعد وصول الرسالة فما انحسبت في مصروفات اليوم. صار التاريخ ما يتعدى وقت وصول الرسالة، والعمليات القديمة تتصحح لحالها."),
