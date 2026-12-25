@@ -401,6 +401,10 @@ class PipelineIntegrationTest {
         val fixed = db.accounts().all().first { it.cardLast4 == "9001" && it.mergedIntoId == null }
         assertTrue("${fixed.reportedBalanceMinor}", fixed.reportedBalanceMinor != 694_000L)
         assertTrue((ledger.snapshot(now).budget?.freeToSpendMinor ?: 0) < 100_000)
+        // Lists show only the main card's operations.
+        val sc = ledger.scope()
+        val shown = db.transactions().all().filter { !it.excluded }.filter(sc::includes)
+        assertTrue(shown.joinToString { "${it.amountMinor}/${it.cardLast4}" }, shown.none { it.cardLast4 == "9003" } && shown.any { it.cardLast4 == "9001" })
         settings.update { it.copy(primaryCard = null) }
     }
 

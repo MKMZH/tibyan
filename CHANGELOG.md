@@ -2,6 +2,10 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.14.3
+
+- Home «آخر العمليات» follows the main card (same scope as the transactions list and totals); other cards' operations no longer appear there.
+
 ## 0.14.2
 
 - Another card's balance (e.g. a Visa paying a bill, «رصيد» in the message) no longer becomes the main account's balance. With a main card chosen, other cards without an account number stay separate accounts (not folded by «one account per bank» or the typed balance); a card folded by older versions is given its own account back. Re-analysis rebuilds balances read from messages (a typed balance stays), so the wrong figure is corrected after updating.

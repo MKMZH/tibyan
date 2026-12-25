@@ -21,6 +21,9 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(45, "0.14.3", listOf(
+            Item(Icons.Filled.CreditCard, "«آخر العمليات» في الرئيسية صارت تعرض عمليات البطاقة الرئيسية بس، مثل صفحة العمليات."),
+        )),
         Version(44, "0.14.2", listOf(
             Item(Icons.Filled.CreditCard, "إصلاح: رصيد بطاقة ثانية (مثل الفيزا) كان يدخل في رصيد البطاقة الرئيسية. صار لكل بطاقة حسابها، والرصيد يتصحح لحاله بعد التحديث."),
         )),

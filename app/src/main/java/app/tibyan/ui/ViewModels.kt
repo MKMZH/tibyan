@@ -79,7 +79,10 @@ class HomeViewModel @Inject constructor(
     val cycleReport = snapshot.mapLatest { s ->
         if (s != null && java.time.temporal.ChronoUnit.DAYS.between(s.cycleStart, s.today) in 0..5) ledger.cycleReport() else null
     }.state(this, null)
-    val recent = db.transactions().observeRecent(8).state(this, emptyList())
+    // With a main card, only its operations (same rule as the transactions list and the totals).
+    val recent = combine(db.transactions().observeRecent(80), settings.settings) { l, _ -> l }
+        .mapLatest { l -> val sc = ledger.scope(); (if (sc.all) ledger.collapseMirrors(l, sc) else l.filter(sc::includes)).take(8) }
+        .state(this, emptyList())
     val reviewCount = db.transactions().observeNeedsReviewCount().state(this, 0)
     val budgetMode = settings.settings.map { it.budgetMode }.state(this, "salary")
     val unconfirmedAccounts = db.accounts().observeUnconfirmedCount().state(this, 0)
