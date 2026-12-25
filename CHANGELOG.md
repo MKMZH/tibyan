@@ -2,6 +2,10 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.14.1
+
+- Main card: only its own account counts. Another card at the same bank (its own card number on its account) no longer adds its balance to the budget or its purchases to the main card's lists.
+
 ## 0.14.0
 
 - Planning: «خطة الصرف لهذا الشهر». Built from the previous salary cycle per category (one-off payments bigger than the salary left out). The user picks a saving (500 / 1,000 / 2,000 or any amount); fixed items stay, flexible spending is trimmed first (up to 40%), then essentials (up to 10%). Shows the cycle total, the daily amount for non-fixed spending, whether the target is reachable (else the most that is), and per category last → suggested with live progress this cycle. One tap reserves the amount from every salary (existing savings reserve, so the daily budget follows the plan).

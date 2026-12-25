@@ -271,7 +271,8 @@ class LedgerRepository @Inject constructor(
         val owner = db.transactions().cardUsage().owners().firstOrNull { it.last4 == card }?.institutionId
         val accts = db.accounts().all().filter { owner == null || it.institutionId == owner }
         val current = accts.filter { it.kind == AccountKind.BANK || it.kind == AccountKind.WALLET || it.kind == AccountKind.CASH }
-        val ids = if (owner != null) current.map { it.id }.toSet()
+        // Same bank, but another card's own account (it has its card number) is never part of the main card.
+        val ids = if (owner != null) current.filter { it.cardLast4 == null || it.cardLast4 == card }.map { it.id }.toSet()
         else accts.filter { it.cardLast4 == card }.flatMap { listOfNotNull(it.id, it.mergedIntoId) }.toSet()
         val credit = accts.filter { it.kind == AccountKind.CREDIT_CARD }.map { it.id }.toSet()
         return Scope(card, ids, credit)

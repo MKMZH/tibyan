@@ -21,6 +21,9 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(43, "0.14.1", listOf(
+            Item(Icons.Filled.CreditCard, "البطاقة الرئيسية اللي تختارها في الإعدادات هي وحدها اللي تظهر عملياتها ورصيدها. بطاقة ثانية في نفس البنك ما تدخل معها."),
+        )),
         Version(42, "0.14.0", listOf(
             Item(Icons.Filled.Savings, "خطة الصرف لهذا الشهر في «التخطيط»: اختر كم تبي توفر (500، 1000، أو أي مبلغ) وتعطيك الصرف المقترح لكل بند من صرفك في الشهر اللي راح."),
             Item(Icons.Filled.Insights, "تتابع صرفك على الخطة طول الشهر، وتنبهك إذا تعديت بند."),
