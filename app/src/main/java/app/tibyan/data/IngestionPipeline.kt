@@ -57,6 +57,9 @@ class IngestionPipeline @Inject constructor(
     suspend fun resetForReanalysis() = db.withTransaction {
         db.transactions().deleteAutomatic()
         db.transactions().deleteOrphanAudit()
+        // Balances read from messages are rebuilt from the messages; a balance the user typed stays.
+        db.accounts().all().filter { it.reportedBalanceMinor != null && it.balanceType != "MANUAL" }
+            .forEach { db.accounts().update(it.copy(reportedBalanceMinor = null, reportedBalanceAt = null)) }
         db.accounts().deleteUnconfirmedUnused()
         db.messages().requeueAll()
     }
@@ -123,8 +126,12 @@ class IngestionPipeline @Inject constructor(
      */
     suspend fun oneAccountPerInstitution() = db.withTransaction {
         val usage = db.transactions().all().groupingBy { it.accountId }.eachCount()
+        val main = ledger.primaryCard()
         db.accounts().all()
             .filter { it.mergedIntoId == null && (it.kind == AccountKind.BANK || it.kind == AccountKind.WALLET) }
+            // Once a main card is chosen, another card with no account number of its own (e.g. a Visa card
+            // with its own balance) stays a separate account instead of being folded into the main one.
+            .filter { main == null || it.cardLast4 == null || it.cardLast4 == main || it.accountSuffix != null }
             .groupBy { it.institutionId }
             .forEach { (_, list) ->
                 if (list.size < 2) return@forEach
@@ -189,7 +196,10 @@ class IngestionPipeline @Inject constructor(
         }
         return db.withTransaction {
             val account = resolveAccount(p)
-            p.balance?.let { b -> updateReportedBalance(account, b.minor, p.balanceType?.name, (p.occurredAt ?: raw.receivedAt).toMillis()) }
+            // A balance stated in a message about another card (e.g. a credit card's available limit) never
+            // becomes this account's balance.
+            p.balance?.takeIf { p.cardLast4 == null || account?.cardLast4 == null || account.cardLast4 == p.cardLast4 }
+                ?.let { b -> updateReportedBalance(account, b.minor, p.balanceType?.name, (p.occurredAt ?: raw.receivedAt).toMillis()) }
             if (p.type == TxType.BALANCE_ONLY) {
                 db.messages().update(m.copy(kind = p.kind.name, state = "PROCESSED"))
                 return@withTransaction Result.IGNORED
@@ -273,8 +283,16 @@ class IngestionPipeline @Inject constructor(
             if (p.cardType == CardType.CREDIT && filled.kind == AccountKind.BANK && !filled.confirmed) {
                 filled = filled.copy(kind = AccountKind.CREDIT_CARD, balanceType = "CREDIT_AVAILABLE")
             }
+            // A card that has its own account was folded into another card's account: give it back its own.
+            val parent = filled.mergedIntoId?.let { db.accounts().byId(it) }
+            if (parent != null && filled.cardLast4 != null && parent.cardLast4 != null && parent.cardLast4 != filled.cardLast4) {
+                filled = filled.copy(mergedIntoId = null)
+                db.accounts().update(filled)
+                db.transactions().reassignCard(parent.id, filled.id, filled.cardLast4!!)
+                return filled
+            }
             if (filled != match) db.accounts().update(filled)
-            return filled.mergedIntoId?.let { db.accounts().byId(it) } ?: filled
+            return parent ?: filled
         }
         val kind = when {
             inst.id == "tamara" || inst.id == "tabby" -> AccountKind.BNPL

@@ -375,6 +375,35 @@ class PipelineIntegrationTest {
         settings.update { it.copy(budgetMode = "balance") }
     }
 
+    @Test fun anotherCardsBalanceNeverBecomesTheMainBalance() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = SettingsRepository(ctx)
+        val d = now.toLocalDate()
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 10.00\nلـA\n${dd(d)} 06:00", ago(d.atTime(6, 0)))
+        // A second card (synthetic 9003) paying a bill; its "رصيد" is that card's money, not the main account's.
+        feed("AlRajhiBank", "سداد فاتورة\nبطاقة:9003;فيزا\nمبلغ:SAR 50\nرصيد:SAR 7000.00\n${d} 07:00", ago(d.atTime(7, 0)))
+        pipeline.processQueue()
+        settings.update { it.copy(primaryCard = "9001") }
+        ledger.setCurrentBalance(25_000)                                       // main account, typed: 250.00
+        feed("AlRajhiBank", "سداد فاتورة\nبطاقة:9003;فيزا\nمبلغ:SAR 60\nرصيد:SAR 6940.00\n${d} 11:00", ago(d.atTime(11, 0)))
+        pipeline.processQueue()
+        val dump = db.accounts().all().joinToString("\n") { "${it.id} ${it.kind} card=${it.cardLast4} suf=${it.accountSuffix} merged=${it.mergedIntoId} bal=${it.reportedBalanceMinor} ${it.balanceType}" }
+        val main = db.accounts().all().first { it.cardLast4 == "9001" && it.mergedIntoId == null }
+        assertEquals(dump, 25_000L, main.reportedBalanceMinor)
+        assertTrue(dump, db.accounts().all().any { it.cardLast4 == "9003" && it.mergedIntoId == null })
+        val free = ledger.snapshot(now).budget?.freeToSpendMinor ?: 0
+        assertTrue("$free\n$dump", free < 100_000)
+        // State left by older versions: the other card folded into the main account and its balance on it.
+        val other = db.accounts().all().first { it.cardLast4 == "9003" }
+        ledger.mergeAccounts(other, main)
+        db.accounts().update(db.accounts().byId(main.id)!!.copy(reportedBalanceMinor = 694_000, balanceType = "LEDGER"))
+        pipeline.resetForReanalysis(); pipeline.processQueue()
+        val fixed = db.accounts().all().first { it.cardLast4 == "9001" && it.mergedIntoId == null }
+        assertTrue("${fixed.reportedBalanceMinor}", fixed.reportedBalanceMinor != 694_000L)
+        assertTrue((ledger.snapshot(now).budget?.freeToSpendMinor ?: 0) < 100_000)
+        settings.update { it.copy(primaryCard = null) }
+    }
+
     @Test fun mainCardDoesNotHideCashLeavingTheSalary() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val settings = SettingsRepository(ctx)

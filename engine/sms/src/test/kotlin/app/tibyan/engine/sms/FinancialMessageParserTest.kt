@@ -454,4 +454,11 @@ class FinancialMessageParserTest {
         val ok = p("AlRajhiBank", "شراء PoS\nعبر9001;مدى-سامسونج باي\nبـSR 12\nلـTEST CAFE\n10:31 26/12/09")
         assertEquals(LocalDateTime.of(2026, 12, 9, 10, 31), ok.occurredAt)
     }
+
+    @Test fun rajhiBillByCardKeepsTheCard() {
+        val r = p("AlRajhiBank", "سداد فاتورة\nبطاقة:9003;فيزا\nمبلغ:SAR 138\nرصيد:SAR 6940.00\n2026-12-10 12:39")
+        assertEquals("9003", r.cardLast4)
+        assertEquals(Amount(13_800, "SAR"), r.amount)
+        assertEquals(694_000L, r.balance?.minor)
+    }
 }

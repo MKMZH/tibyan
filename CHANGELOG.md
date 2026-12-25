@@ -2,6 +2,10 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.14.2
+
+- Another card's balance (e.g. a Visa paying a bill, «رصيد» in the message) no longer becomes the main account's balance. With a main card chosen, other cards without an account number stay separate accounts (not folded by «one account per bank» or the typed balance); a card folded by older versions is given its own account back. Re-analysis rebuilds balances read from messages (a typed balance stays), so the wrong figure is corrected after updating.
+
 ## 0.14.1
 
 - Main card: only its own account counts. Another card at the same bank (its own card number on its account) no longer adds its balance to the budget or its purchases to the main card's lists.

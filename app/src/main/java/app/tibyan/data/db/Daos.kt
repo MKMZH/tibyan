@@ -88,6 +88,9 @@ interface TransactionDao {
     @Query("UPDATE transactions SET accountId = :to WHERE accountId = :from")
     suspend fun reassignAccount(from: Long, to: Long)
 
+    @Query("UPDATE transactions SET accountId = :to WHERE accountId = :from AND cardLast4 = :card")
+    suspend fun reassignCard(from: Long, to: Long, card: String)
+
     @Query("UPDATE transactions SET category = :category, updatedAt = :now WHERE merchant = :merchant AND manual = 0")
     suspend fun recategorizeMerchant(merchant: String, category: String, now: Long = System.currentTimeMillis())
 

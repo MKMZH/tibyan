@@ -225,7 +225,8 @@ class LedgerRepository @Inject constructor(
         val ownerInst = card?.let { c -> db.transactions().cardUsage().owners().firstOrNull { it.last4 == c }?.institutionId }
         val inst = ownerInst ?: current.groupBy { it.institutionId }.maxByOrNull { (_, l) -> l.sumOf { usage[it.id] ?: 0 } }?.key
             ?: error("no bank account")
-        val bank = current.filter { it.institutionId == inst }
+        // Accounts of other cards (their own card number) are never folded into the main account.
+        val bank = current.filter { it.institutionId == inst && (it.cardLast4 == null || card == null || it.cardLast4 == card) }
         val target = bank.maxBy { (if (card != null && it.cardLast4 == card) 1_000_000 else 0) + (usage[it.id] ?: 0) }
         bank.filter { it.id != target.id }.forEach { mergeAccounts(it, target) }
         // The typed balance already reflects every message received so far (some carry a clock slightly ahead).
@@ -238,6 +239,8 @@ class LedgerRepository @Inject constructor(
         db.accounts().update(updated)
         updated
     }
+
+    suspend fun primaryCard(): String? = settings.current().primaryCard
 
     suspend fun mergeAccounts(from: AccountEntity, into: AccountEntity) = db.withTransaction {
         db.transactions().reassignAccount(from.id, into.id)
