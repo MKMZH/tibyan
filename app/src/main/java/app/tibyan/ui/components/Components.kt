@@ -156,6 +156,8 @@ fun categoryIcon(name: String?): ImageVector = when (name) {
     "cash" -> Icons.Filled.Payments
     "income" -> Icons.Filled.SouthWest
     "spa" -> Icons.Filled.Spa
+    "house" -> Icons.Filled.House
+    "credit_card" -> Icons.Filled.CreditCard
     else -> Icons.Filled.MoreHoriz
 }
 

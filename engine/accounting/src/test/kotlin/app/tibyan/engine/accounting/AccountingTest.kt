@@ -120,4 +120,12 @@ class AccountingTest {
         assertTrue(r.confirmed)
         assertTrue(r.priceChanged)
     }
+
+    @Test fun cardRepaymentCountsOnlyUnderItsCategory() {
+        val plain = tx(1, TxType.CREDIT_CARD_PAYMENT, 50_000, merchant = null)
+        val tagged = tx(2, TxType.CREDIT_CARD_PAYMENT, 30_000, minutes = 5, merchant = null, cat = "credit_card")
+        val s = Summaries.summarize(listOf(plain, tagged), t0.minusDays(1), t0.plusDays(1))
+        assertEquals(30_000L, s.expenseMinor)
+        assertEquals(30_000L, s.byCategory["credit_card"])
+    }
 }

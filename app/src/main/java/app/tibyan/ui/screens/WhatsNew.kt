@@ -21,6 +21,10 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(46, "0.15.0", listOf(
+            Item(Icons.Filled.CreditCard, "تصنيف جديد «سداد بطاقة ائتمانية»: سداد البطاقة من حسابك الرئيسي ينحسب ضمن مصروفاتك."),
+            Item(Icons.Filled.House, "تصنيف جديد «إيجار البيت»، وفي خطة الشهر ينحسب من الثابت."),
+        )),
         Version(45, "0.14.3", listOf(
             Item(Icons.Filled.CreditCard, "«آخر العمليات» في الرئيسية صارت تعرض عمليات البطاقة الرئيسية بس، مثل صفحة العمليات."),
         )),

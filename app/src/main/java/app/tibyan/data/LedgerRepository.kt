@@ -79,6 +79,9 @@ class LedgerRepository @Inject constructor(
         if (merchant != null) {
             db.rules().byKey(Categories.merchantKey(merchant))?.let { return purchaseSafe(it.category, type) }
         }
+        // With a main card, the credit card's own purchases are not shown, so its repayment is where that
+        // money appears: it gets its own category and counts as spending.
+        if (type == TxType.CREDIT_CARD_PAYMENT && settings.current().primaryCard != null) return "credit_card"
         return Categories.guess(merchant, type)
     }
 
@@ -685,7 +688,7 @@ class LedgerRepository @Inject constructor(
     }
 
     private fun planKind(c: String) = when (c) {
-        "installments", "obligations", "electricity", "water", "internet", "telecom", "insurance", "government", "bank_fees", "education" -> PlanKind.FIXED
+        "installments", "obligations", "rent", "credit_card", "electricity", "water", "internet", "telecom", "insurance", "government", "bank_fees", "education" -> PlanKind.FIXED
         "grocery", "fuel", "health", "transport", "home", "car_maintenance", "digital_subscriptions" -> PlanKind.ESSENTIAL
         else -> PlanKind.FLEXIBLE
     }

@@ -3,6 +3,7 @@ package app.tibyan
 import app.tibyan.data.Categories
 import app.tibyan.engine.sms.TxType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CategoriesTest {
@@ -18,5 +19,11 @@ class CategoriesTest {
         )
         cases.forEach { (m, c) -> assertEquals(m, c, g(m)) }
         assertEquals("shopping", Categories.guess(null, TxType.PURCHASE_ONLINE))
+    }
+
+    @Test fun rentAndCardCategoriesExist() {
+        assertTrue(Categories.defaults.any { it.id == "rent" && it.nameAr == "إيجار البيت" })
+        assertTrue(Categories.defaults.any { it.id == "credit_card" && it.nameAr == "سداد بطاقة ائتمانية" })
+        assertEquals("rent", Categories.guess("EJAR PLATFORM", TxType.BILL_PAYMENT))
     }
 }

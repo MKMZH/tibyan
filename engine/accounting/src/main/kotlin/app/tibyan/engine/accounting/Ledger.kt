@@ -95,6 +95,12 @@ object Summaries {
                     cat[c] = (cat[c] ?: 0) - t.amountMinor
                     t.merchant?.let { mer[it] = (mer[it] ?: 0) - t.amountMinor }
                 }
+                // A card repayment the user (or the main-card mode) put under «سداد بطاقة ائتمانية» is spending.
+                Effect.NEUTRAL_MOVE if t.category == "credit_card" -> {
+                    expense += total; count++
+                    cat["credit_card"] = (cat["credit_card"] ?: 0) + total
+                    t.merchant?.let { mer[it] = (mer[it] ?: 0) + total }
+                }
                 Effect.NEUTRAL_MOVE -> {
                     // fees on moves are real expenses (e.g. ATM fee)
                     if (t.feesMinor > 0) { expense += t.feesMinor; cat["bank_fees"] = (cat["bank_fees"] ?: 0) + t.feesMinor }
