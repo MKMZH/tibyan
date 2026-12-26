@@ -182,6 +182,8 @@ fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, onClick
     val ownOut = t.type == "INTERNAL_TRANSFER" && (t.reviewReasons.contains("own_out") || (t.cardLast4 != null && t.merchant != null))
     val sign = when {
         ownIn -> "+"; ownOut -> "−"
+        // Card repayment and ATM withdrawal: money leaves the account even though it is not a new purchase.
+        t.type == "CREDIT_CARD_PAYMENT" || t.type == "CASH_WITHDRAWAL" -> if (effect == Effect.NONE) "" else "−"
         else -> when (effect) { Effect.INCOME, Effect.EXPENSE_CREDIT -> "+"; Effect.EXPENSE -> "−"; else -> "" }
     }
     val color = when (effect) {

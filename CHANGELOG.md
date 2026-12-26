@@ -2,6 +2,10 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.15.1
+
+- Card repayments and ATM withdrawals show «−» in lists (money leaving the account), like other debits.
+
 ## 0.15.0
 
 - Categories «إيجار البيت» (rent) and «سداد بطاقة ائتمانية» (credit_card), added for existing users too. With a main card, card repayments are categorised «سداد بطاقة ائتمانية» and count as spending (the card's own purchases are not shown); any repayment the user puts under that category counts too. Both are fixed items in the monthly plan. «إيجار»/Ejar merchants go to rent.

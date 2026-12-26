@@ -21,6 +21,9 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(47, "0.15.1", listOf(
+            Item(Icons.Filled.CreditCard, "سداد البطاقة الائتمانية والسحب النقدي صار يظهر بإشارة سالب مثل باقي الخصومات."),
+        )),
         Version(46, "0.15.0", listOf(
             Item(Icons.Filled.CreditCard, "تصنيف جديد «سداد بطاقة ائتمانية»: سداد البطاقة من حسابك الرئيسي ينحسب ضمن مصروفاتك."),
             Item(Icons.Filled.House, "تصنيف جديد «إيجار البيت»، وفي خطة الشهر ينحسب من الثابت."),
