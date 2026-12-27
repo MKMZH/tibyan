@@ -2,6 +2,11 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.16.1
+
+- Budgets tab icon: wallet (was a piggy bank).
+- Monthly report: single expenses bigger than the salary (min 5,000 SAR) are named separately and left out of the month-to-month comparison, which previously showed huge differences from one big payment.
+
 ## 0.16.0 — redesign, phase 1
 
 - Design system: new palette (light/dark, WCAG-minded), money colours (income/expense/warning) as a theme local, spacing/radius tokens, tabular figures, lighter weights; flat cards with hairline borders instead of shadows.

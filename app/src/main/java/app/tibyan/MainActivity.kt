@@ -153,7 +153,7 @@ private val tabs = listOf(
     Tab("home", "الرئيسية", Icons.Filled.Home),
     Tab("transactions", "العمليات", Icons.Filled.ReceiptLong),
     Tab("cards", "التحليلات", Icons.Filled.PieChart),
-    Tab("planning", "الميزانيات", Icons.Filled.Savings),
+    Tab("planning", "الميزانيات", Icons.Filled.AccountBalanceWallet),
     Tab("more", "المزيد", Icons.Filled.Menu),
 )
 

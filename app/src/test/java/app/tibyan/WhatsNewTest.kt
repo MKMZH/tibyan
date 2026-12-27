@@ -23,7 +23,7 @@ class WhatsNewTest {
 
     @Test fun upgradeShowsEveryMissedVersionOnceThenNothing() {
         setSeen(31)
-        assertEquals(listOf(48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32), ReleaseNotes.unseen(ctx, true).map { it.code })
+        assertEquals(listOf(49, 48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32), ReleaseNotes.unseen(ctx, true).map { it.code })
         ReleaseNotes.markSeen(ctx)
         assertTrue(ReleaseNotes.unseen(ctx, true).isEmpty())
     }

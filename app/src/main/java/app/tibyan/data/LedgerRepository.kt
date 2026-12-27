@@ -521,17 +521,35 @@ class LedgerRepository @Inject constructor(
         val snap = snapshot()
         val end = snap.cycleStart
         val start = end.minusMonths(1)
-        val last = summary(start.atStartOfDay(), end.atStartOfDay())
+        val sc = scope()
+        // A single payment bigger than the salary (or 5,000 SAR) is not ordinary spending: it is shown on its
+        // own and left out of the month-to-month comparison, so one big transfer doesn't distort it.
+        val threshold = maxOf(snap.salaryMinor ?: 0L, 500_000L)
+        suspend fun load(a: LocalDate, b: LocalDate): Pair<PeriodSummary, List<TransactionEntity>> {
+            val rows = db.transactions().between(a.atStartOfDay().toMillis(), b.atStartOfDay().toMillis()).filter(sc::includes)
+            val sum = Summaries.summarize(rows.map { it.toLedger() }, a.atStartOfDay(), b.atStartOfDay())
+            val big = rows.filter { t ->
+                app.tibyan.engine.accounting.EffectRules.effect(t.toLedger()) == app.tibyan.engine.accounting.Effect.EXPENSE && t.amountMinor + t.feesMinor > threshold
+            }
+            return sum to big
+        }
+        val (last, lastBig) = load(start, end)
         if (last.count == 0) return null
-        val before = summary(start.minusMonths(1).atStartOfDay(), start.atStartOfDay()).takeIf { it.count > 0 }
+        val (beforeSum, beforeBig) = load(start.minusMonths(1), start)
+        val before = beforeSum.takeIf { it.count > 0 }
+        val usual = { s: PeriodSummary, big: List<TransactionEntity> -> (s.netExpenseMinor - big.sumOf { it.amountMinor + it.feesMinor }).coerceAtLeast(0) }
+        val lastUsual = usual(last, lastBig)
         val names = db.categories().all().associate { it.id to it.nameAr }
         val top = last.byCategory.filterValues { it > 0 }.entries.sortedByDescending { it.value }.take(3).map { (names[it.key] ?: it.key) to it.value }
         val f = { m: Long -> app.tibyan.ui.components.Fmt.sar(m, false, true) }
         val text = buildString {
             append("الشهر اللي راح صرفت ${f(last.netExpenseMinor)}")
+            if (lastBig.isNotEmpty()) append("، منها ${f(lastBig.sumOf { it.amountMinor + it.feesMinor })} مبلغ كبير لمرة وحدة")
             before?.let {
-                val d = last.netExpenseMinor - it.netExpenseMinor
-                append(if (d > 0) "، أكثر من اللي قبله بـ ${f(d)}" else if (d < 0) "، أقل من اللي قبله بـ ${f(-d)} 👏" else "، نفس اللي قبله")
+                val d = lastUsual - usual(it, beforeBig)
+                append(if (beforeBig.isNotEmpty() || lastBig.isNotEmpty()) ". بدون المبالغ الكبيرة: " else ". ")
+                append(if (d > 0) "صرفك أكثر من الشهر اللي قبله بـ ${f(d)}" else if (d < 0) "صرفك أقل من الشهر اللي قبله بـ ${f(-d)} 👏" else "نفس الشهر اللي قبله")
+                if (beforeBig.isNotEmpty()) append(" (الشهر اللي قبله كان فيه ${beforeBig.size} مبلغ كبير بمجموع ${f(beforeBig.sumOf { b -> b.amountMinor + b.feesMinor })})")
             }
             append(".")
             if (top.isNotEmpty()) append(" أكبر البنود: " + top.joinToString("، ") { "${it.first} ${f(it.second)}" } + ".")

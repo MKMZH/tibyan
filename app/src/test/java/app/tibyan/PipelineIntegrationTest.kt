@@ -617,6 +617,25 @@ class PipelineIntegrationTest {
         settings.update { it.copy(primaryCard = null, payDay = 27, shiftWeekendEarlier = true) }
     }
 
+    @Test fun reportLeavesOneBigPaymentOutOfTheComparison() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = SettingsRepository(ctx)
+        val pay = now.toLocalDate().minusDays(2)
+        settings.update { it.copy(payDay = pay.dayOfMonth, shiftWeekendEarlier = false) }
+        val m1 = pay.minusMonths(2); val m2 = pay.minusMonths(1)
+        for (d in listOf(m1, m2, pay)) feed("AlRajhiBank", "إيداع راتب\nالمبلغ: 8,000.00 ريال\nإلى حساب: **7700\n${dd(d)} 01:00", ago(d.atTime(1, 0)))
+        // Month before last: ordinary 1,000 + one big 20,000 payment. Last month: ordinary 1,200.
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 1000.00\nلـPANDA\n${dd(m1.plusDays(3))} 13:00", ago(m1.plusDays(3).atTime(13, 0)))
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 20000.00\nلـCAR SHOWROOM\n${dd(m1.plusDays(4))} 13:00", ago(m1.plusDays(4).atTime(13, 0)))
+        feed("AlRajhiBank", "شراء PoS\nعبر9001;مدى\nبـSR 1200.00\nلـPANDA\n${dd(m2.plusDays(3))} 13:00", ago(m2.plusDays(3).atTime(13, 0)))
+        pipeline.processQueue()
+        settings.update { it.copy(primaryCard = "9001") }
+        val r = ledger.cycleReport()!!
+        assertTrue(r.text, r.text.contains("أكثر من الشهر اللي قبله") && r.text.contains("200.00"))
+        assertTrue(r.text, r.text.contains("مبلغ كبير"))
+        settings.update { it.copy(primaryCard = null, payDay = 27, shiftWeekendEarlier = true) }
+    }
+
     @Test fun monthlyPlanTrimsFlexibleSpendingFirst() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val settings = SettingsRepository(ctx)

@@ -35,7 +35,7 @@ fun kindIcon(k: AccountKind) = when (k) {
     AccountKind.CASH -> Icons.Filled.Payments
     AccountKind.BNPL -> Icons.Filled.Schedule
     AccountKind.DEBT -> Icons.Filled.MoneyOff
-    AccountKind.ASSET -> Icons.Filled.Savings
+    AccountKind.ASSET -> Icons.Filled.AccountBalanceWallet
 }
 
 @Composable
