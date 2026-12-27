@@ -38,6 +38,8 @@ data class AppSettings(
     val autoLockSeconds: Int = 60,
     /** Last 4 digits of the main card; null = all cards. Drives every dashboard/budget/assistant figure. */
     val primaryCard: String? = null,
+    /** Optional first name for the greeting on Home. */
+    val userName: String? = null,
     /**
      * "salary" (default): salary-to-salary cycle — cash received since the salary − cash paid out since.
      * "auto": running balance when confirmed, else salary. "balance": running balance only.
@@ -71,6 +73,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val dark = stringPreferencesKey("dark_mode")
         val autoLock = intPreferencesKey("auto_lock")
         val primaryCard = stringPreferencesKey("primary_card")
+        val userName = stringPreferencesKey("user_name")
         val budgetMode = stringPreferencesKey("budget_mode_v3")
         val anchorBalance = longPreferencesKey("anchor_balance")
         val anchorAt = longPreferencesKey("anchor_at")
@@ -100,6 +103,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         darkMode = this[K.dark] ?: "system",
         autoLockSeconds = this[K.autoLock] ?: 60,
         primaryCard = this[K.primaryCard]?.takeIf { it.isNotBlank() },
+        userName = this[K.userName]?.takeIf { it.isNotBlank() },
         budgetMode = this[K.budgetMode] ?: "salary",
         anchorBalanceMinor = this[K.anchorBalance],
         anchorAt = this[K.anchorAt],
@@ -131,6 +135,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             if (n.anchorBalanceMinor == null || n.anchorAt == null) { p.remove(K.anchorBalance); p.remove(K.anchorAt) }
             else { p[K.anchorBalance] = n.anchorBalanceMinor; p[K.anchorAt] = n.anchorAt }
             if (n.primaryCard == null) p.remove(K.primaryCard) else p[K.primaryCard] = n.primaryCard
+            if (n.userName == null) p.remove(K.userName) else p[K.userName] = n.userName
         }
     }
 

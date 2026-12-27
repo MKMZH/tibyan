@@ -21,6 +21,12 @@ object ReleaseNotes {
     data class Version(val code: Int, val name: String, val items: List<Item>)
 
     val all = listOf(
+        Version(48, "0.16.0", listOf(
+            Item(Icons.Filled.Palette, "تصميم جديد بالكامل: ألوان أهدأ، بطاقات أنظف، وأرقام أوضح في الوضعين الفاتح والداكن."),
+            Item(Icons.Filled.Home, "الرئيسية صارت لوحة مالية: المتبقي، الدخل والمصروفات، صرف اليوم والأسبوع، رسم تطور المصروفات، وأكثر التصنيفات صرفًا."),
+            Item(Icons.Filled.Menu, "التنقل صار خمسة أقسام: الرئيسية، العمليات، التحليلات، الميزانيات، المزيد. والمساعد بزر «اسأل تِبيان»."),
+            Item(Icons.Filled.ReceiptLong, "العمليات مجمّعة باليوم ومعها مجموع صرف كل يوم."),
+        )),
         Version(47, "0.15.1", listOf(
             Item(Icons.Filled.CreditCard, "سداد البطاقة الائتمانية والسحب النقدي صار يظهر بإشارة سالب مثل باقي الخصومات."),
         )),

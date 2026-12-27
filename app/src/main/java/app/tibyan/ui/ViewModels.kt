@@ -84,6 +84,28 @@ class HomeViewModel @Inject constructor(
         .mapLatest { l -> val sc = ledger.scope(); (if (sc.all) ledger.collapseMirrors(l, sc) else l.filter(sc::includes)).take(8) }
         .state(this, emptyList())
     val reviewCount = db.transactions().observeNeedsReviewCount().state(this, 0)
+    val userName = settings.settings.map { it.userName }.state(this, null)
+
+    /** Spending trend for Home: bars for the chosen range and the change against the range before it. */
+    enum class Range(val label: String) { WEEK("أسبوع"), MONTH("شهر"), QUARTER("3 أشهر"), YEAR("سنة") }
+    data class Trend(val bars: List<app.tibyan.ui.components.Bar>, val totalMinor: Long, val previousMinor: Long, val weekMinor: Long, val avgDailyMinor: Long)
+    val range = MutableStateFlow(Range.MONTH)
+    val trend: StateFlow<Trend?> = combine(db.transactions().observeCount(), settings.settings, range) { _, _, r -> r }.mapLatest { r ->
+        val today = LocalDate.now(app.tibyan.data.RIYADH)
+        val days = when (r) { Range.WEEK -> 7L; Range.MONTH -> 30L; Range.QUARTER -> 91L; Range.YEAR -> 365L }
+        val from = today.minusDays(days - 1)
+        val daily = ledger.dailySpending(from.minusDays(days), today)
+        fun sum(a: LocalDate, b: LocalDate) = daily.filterKeys { !it.isBefore(a) && !it.isAfter(b) }.values.sum().coerceAtLeast(0)
+        val ar = java.util.Locale("ar")
+        val bars = when (r) {
+            Range.WEEK -> (0 until 7).map { i -> val d = from.plusDays(i.toLong()); app.tibyan.ui.components.Bar(d.format(java.time.format.DateTimeFormatter.ofPattern("EEE", ar)), (daily[d] ?: 0).coerceAtLeast(0), d == today) }
+            Range.MONTH -> (0 until 30).map { i -> val d = from.plusDays(i.toLong()); app.tibyan.ui.components.Bar(if (i % 7 == 0) "${d.dayOfMonth}" else "", (daily[d] ?: 0).coerceAtLeast(0), d == today) }
+            Range.QUARTER -> (0 until 13).map { i -> val a = from.plusDays(i * 7L); val b = minOf(a.plusDays(6), today); app.tibyan.ui.components.Bar(if (i % 3 == 0) "${a.dayOfMonth}/${a.monthValue}" else "", sum(a, b), !b.isBefore(today)) }
+            Range.YEAR -> (0 until 12).map { i -> val m = today.withDayOfMonth(1).minusMonths(11L - i); app.tibyan.ui.components.Bar(app.tibyan.ui.components.Fmt.monthShort(m), sum(m, m.plusMonths(1).minusDays(1)), i == 11) }
+        }
+        val total = sum(from, today)
+        Trend(bars, total, sum(from.minusDays(days), from.minusDays(1)), sum(today.minusDays(6), today), total / days)
+    }.state(this, null)
     val budgetMode = settings.settings.map { it.budgetMode }.state(this, "salary")
     val unconfirmedAccounts = db.accounts().observeUnconfirmedCount().state(this, 0)
     val queued = db.messages().observeQueued().state(this, 0)

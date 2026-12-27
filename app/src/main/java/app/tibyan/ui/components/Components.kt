@@ -68,6 +68,7 @@ object Fmt {
     val day: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale("ar"))
     val short: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM • HH:mm", Locale("ar"))
     val date: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar"))
+    val time: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
     private val month: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", Locale("ar"))
     /** Short month name for chart labels (the month the salary cycle started). */
     fun monthShort(d: java.time.LocalDate): String = d.format(month)
@@ -91,14 +92,16 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () 
 
 @Composable
 fun TCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(18.dp), content: @Composable ColumnScope.() -> Unit) {
+    // Flat card with a hairline border (light) / slightly raised surface (dark): calm, no heavy shadows.
+    val shape = RoundedCornerShape(app.tibyan.ui.theme.AppRadius.l.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(1.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
+        border = androidx.compose.foundation.BorderStroke(1.dp, app.tibyan.ui.theme.LocalMoney.current.border),
     ) {
         Column(Modifier.padding(padding), content = content)
     }
@@ -106,10 +109,12 @@ fun TCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding:
 
 @Composable
 fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) {
-            Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = onAction).padding(4.dp))
+            // 48dp touch target.
+            Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onAction).padding(horizontal = 10.dp, vertical = 12.dp))
         }
     }
 }
@@ -173,7 +178,7 @@ val statusNames = mapOf("COMPLETED" to "مكتملة", "PENDING" to "معلقة"
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, onClick: () -> Unit) {
+fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, showDate: Boolean = true, onClick: () -> Unit) {
     var quickEdit by remember { mutableStateOf(false) }
     if (quickEdit) QuickEditDialog(t, onDismiss = { quickEdit = false }, onOpen = onClick)
     val cat = t.category?.let { categories[it] }
@@ -187,7 +192,7 @@ fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, onClick
         else -> when (effect) { Effect.INCOME, Effect.EXPENSE_CREDIT -> "+"; Effect.EXPENSE -> "−"; else -> "" }
     }
     val color = when (effect) {
-        Effect.INCOME, Effect.EXPENSE_CREDIT -> Positive
+        Effect.INCOME, Effect.EXPENSE_CREDIT -> app.tibyan.ui.theme.LocalMoney.current.income
         Effect.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -212,7 +217,8 @@ fun TxRow(t: TransactionEntity, categories: Map<String, CategoryEntity>, onClick
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val sub = buildList {
-                add(t.occurredAt.toLdt().format(Fmt.short))
+                cat?.let { add(it.nameAr) }
+                add(t.occurredAt.toLdt().format(if (showDate) Fmt.short else Fmt.time))
                 if (t.status != "COMPLETED") add(statusNames[t.status] ?: t.status)
                 if (t.needsReview) add("تحتاج مراجعة")
                 if (t.excluded) add("مستبعدة")

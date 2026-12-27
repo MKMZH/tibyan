@@ -49,7 +49,7 @@ fun PlanningScreen(nav: (String) -> Unit, vm: PlanningViewModel = hiltViewModel(
     val planState by vm.plan.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopBar("التخطيط") }, containerColor = MaterialTheme.colorScheme.background) { pad ->
+    Scaffold(topBar = { TopBar("الميزانيات والأهداف") }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp)) {
             item { PlanCard(planState, settings.savingsReserveMinor, onTarget = { vm.planTarget.value = it }, onReserve = vm::reserveForPlan, nav = nav) }
             item { SectionTitle("أهدافي", "+ هدف جديد") { editGoal = GoalEntity(name = "", targetMinor = 0) } }

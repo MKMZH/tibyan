@@ -37,6 +37,12 @@ fun SettingsScreen(nav: (String) -> Unit, onBack: () -> Unit, onWiped: () -> Uni
     val ctx = LocalContext.current
     Scaffold(topBar = { TopBar("الإعدادات", onBack) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            SectionTitle("الملف الشخصي")
+            TCard(padding = PaddingValues(14.dp)) {
+                var name by remember(s.userName) { mutableStateOf(s.userName ?: "") }
+                OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), label = { Text("اسمك (للتحية في الرئيسية)") }, singleLine = true,
+                    trailingIcon = { if (name.trim() != (s.userName ?: "")) TextButton(onClick = { vm.update { it.copy(userName = name.trim().ifBlank { null }) } }) { Text("حفظ") } })
+            }
             SectionTitle("الحساب الرئيسي")
             TCard(padding = PaddingValues(14.dp)) {
                 val cards by vm.cards.collectAsStateWithLifecycle()

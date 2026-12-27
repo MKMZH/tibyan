@@ -24,7 +24,7 @@ import app.tibyan.ui.components.TopBar
 import app.tibyan.ui.theme.LocalHideAmounts
 
 @Composable
-fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
+fun AssistantScreen(onBack: (() -> Unit)? = null, vm: AssistantViewModel = hiltViewModel()) {
     val msgs by vm.messages.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var input by remember { mutableStateOf("") }
@@ -32,7 +32,7 @@ fun AssistantScreen(vm: AssistantViewModel = hiltViewModel()) {
     val hidden = LocalHideAmounts.current
     LaunchedEffect(msgs.size) { list.animateScrollToItem((msgs.size - 1).coerceAtLeast(0)) }
 
-    Scaffold(topBar = { TopBar("المساعد المالي") }, containerColor = MaterialTheme.colorScheme.background) { pad ->
+    Scaffold(topBar = { TopBar("اسأل تِبيان", onBack) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().imePadding()) {
             LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 itemsIndexed(msgs) { _, m ->

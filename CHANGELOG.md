@@ -2,6 +2,14 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org/).
 
+## 0.16.0 — redesign, phase 1
+
+- Design system: new palette (light/dark, WCAG-minded), money colours (income/expense/warning) as a theme local, spacing/radius tokens, tabular figures, lighter weights; flat cards with hairline borders instead of shadows.
+- Navigation: الرئيسية / العمليات / التحليلات / الميزانيات / المزيد. New «المزيد» hub (assistant, banks & cards, installments & subscriptions, categories, rules, review, messages, AI, settings, about). The assistant opens from «اسأل تِبيان» on Home and from المزيد.
+- Home: time-based greeting with optional name (Settings ← الملف الشخصي), main card (remaining, income, spending, days to salary, share of cycle income spent), quick numbers (today, available today, last 7 days, daily budget), spending trend with week/month/3 months/year and change vs the previous period, smart note, top categories with bars, last 5 operations.
+- Charts: tap a bar to see its value; bars grow in on load; amounts follow «hide amounts».
+- Transactions: «اليوم/أمس» headers with each day's spending; rows show category and time.
+
 ## 0.15.1
 
 - Card repayments and ATM withdrawals show «−» in lists (money leaving the account), like other debits.

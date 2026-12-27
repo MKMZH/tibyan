@@ -26,6 +26,7 @@ import app.tibyan.data.db.AccountKind
 import app.tibyan.data.db.TransactionEntity
 import app.tibyan.data.toLdt
 import app.tibyan.data.toMillis
+import app.tibyan.data.toLedger
 import app.tibyan.ui.TransactionsViewModel
 import app.tibyan.ui.TxDetailViewModel
 import app.tibyan.ui.components.*
@@ -122,10 +123,21 @@ fun TransactionsScreen(nav: (String) -> Unit, reviewOnly: Boolean = false, focus
             }
             val grouped = if (reviewOnly) emptyMap() else list.groupBy { it.occurredAt.toLdt().toLocalDate() }
             grouped.forEach { (day, txs) ->
-                item(key = "h$day") { Muted(day.format(Fmt.day), Modifier.padding(top = 14.dp, bottom = 6.dp, start = 4.dp)) }
+                item(key = "h$day") {
+                    // Day header with that day's spending (counted operations only).
+                    val spent = txs.filter { app.tibyan.engine.accounting.EffectRules.effect(it.toLedger()) == app.tibyan.engine.accounting.Effect.EXPENSE }
+                        .sumOf { it.amountMinor + it.feesMinor }
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(dayLabel(day), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        if (spent > 0) Text("− " + money(spent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 item(key = "g$day") {
                     TCard(padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                        txs.forEach { t -> TxRow(t, catMap) { nav("tx/${t.id}") } }
+                        txs.forEachIndexed { i, t ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            TxRow(t, catMap, showDate = false) { nav("tx/${t.id}") }
+                        }
                     }
                 }
             }
@@ -351,4 +363,14 @@ fun TChip(text: String, selected: Boolean, onClick: () -> Unit) {
         ),
         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = MaterialTheme.colorScheme.outline, borderWidth = 1.dp),
     )
+}
+
+/** «اليوم» / «أمس» / weekday and date. */
+fun dayLabel(day: java.time.LocalDate): String {
+    val today = java.time.LocalDate.now(RIYADH)
+    return when (day) {
+        today -> "اليوم"
+        today.minusDays(1) -> "أمس"
+        else -> day.format(Fmt.day)
+    }
 }

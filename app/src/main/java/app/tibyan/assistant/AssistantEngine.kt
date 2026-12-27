@@ -167,7 +167,7 @@ class AssistantEngine @Inject constructor(
             if (b.isDeficit) tips += "فيه عجز متوقع ${sar(b.deficitMinor)} قبل الراتب: أجّل أي شراء غير ضروري."
             else if (s.todaySpentMinor > b.dailyBudgetMinor) tips += "صرفت اليوم ${sar(s.todaySpentMinor)} وهو أكثر من ميزانيتك اليومية (${sar(b.dailyBudgetMinor)}). خفف بكرة عشان تتوازن."
         }
-        if (tips.isEmpty()) tips += "وضعك متوازن 👌 صرفك قريب من معدلك. لو تبي تدخر، حط مبلغ ادخار ثابت من «التخطيط» وأنا أحسب ميزانيتك بعده."
+        if (tips.isEmpty()) tips += "وضعك متوازن 👌 صرفك قريب من معدلك. لو تبي تدخر، حط مبلغ ادخار ثابت من «الميزانيات» وأنا أحسب ميزانيتك بعده."
         val text = "هذي نصايحي من أرقامك:\n" + tips.joinToString("\n") { "• $it" }
         topicCats = over.firstOrNull()?.first?.let { setOf(it) }
         return AssistantReply(text, "مقارنة هذه الدورة بمتوسط آخر 3 أشهر", listOfNotNull(
@@ -216,7 +216,7 @@ class AssistantEngine @Inject constructor(
             append("أكثر أماكن:\n")
             byShop.forEach { append("• ${it.key}: ${it.value.first} مرة بـ ${sar(it.value.second)}\n") }
             append("\nلو قللت المرات للنص توفر تقريبًا ${sar(perMonth / 2)} بالشهر، يعني ${sar(perMonth * 6)} بالسنة.")
-            append("\nفكرة عملية: حدد عدد مرات بالأسبوع وحط الباقي ادخار من «التخطيط».")
+            append("\nفكرة عملية: حدد عدد مرات بالأسبوع وحط الباقي ادخار من «الميزانيات».")
         }
         return AssistantReply(text, "آخر 3 أشهر", listOf("انصحني", "كيف وضعي هذا الشهر؟"))
     }
@@ -357,7 +357,7 @@ class AssistantEngine @Inject constructor(
 
     private suspend fun obligations(): AssistantReply {
         val s = ledger.snapshot()
-        if (s.upcomingObligations.isEmpty()) return AssistantReply("لا توجد التزامات غير مسددة مسجلة لهذه الدورة. يمكنك إضافتها من «التخطيط».", null)
+        if (s.upcomingObligations.isEmpty()) return AssistantReply("لا توجد التزامات غير مسددة مسجلة لهذه الدورة. يمكنك إضافتها من «الميزانيات».", null)
         val text = buildString {
             append("الالتزامات القادمة غير المسددة:")
             s.upcomingObligations.take(8).forEach { (o, d) ->
@@ -406,7 +406,7 @@ class AssistantEngine @Inject constructor(
                     if (rest > 0) append("\n• الباقي ${sar(rest)} صعب توفيره من المصروفات المرنة وحدها، فكّر تقسم الهدف على راتبين.")
                 }
             } else append("2) أحتاج رواتب مسجلة لشهرين عشان أحسب لك كم يبقى بعد الادخار.")
-            append("\n\nتقدر تضيفه هدف في صفحة «التخطيط» عشان تتابع تقدّمك.")
+            append("\n\nتقدر تضيفه هدف في صفحة «الميزانيات» عشان تتابع تقدّمك.")
         }
         return AssistantReply(text, "الشهر المعتاد من آخر رواتبك", listOf("انصحني", "كيف أقلل الاشتراكات؟", "كيف وضعي هذا الشهر؟"))
     }

@@ -152,10 +152,19 @@ private data class Tab(val route: String, val label: String, val icon: androidx.
 private val tabs = listOf(
     Tab("home", "الرئيسية", Icons.Filled.Home),
     Tab("transactions", "العمليات", Icons.Filled.ReceiptLong),
-    Tab("assistant", "المساعد", Icons.Filled.AutoAwesome),
-    Tab("planning", "التخطيط", Icons.Filled.Insights),
-    Tab("cards", "المصروفات", Icons.Filled.PieChart),
+    Tab("cards", "التحليلات", Icons.Filled.PieChart),
+    Tab("planning", "الميزانيات", Icons.Filled.Savings),
+    Tab("more", "المزيد", Icons.Filled.Menu),
 )
+
+/** Which tab a screen belongs to, so the bar keeps showing where the user is. */
+private fun tabOf(route: String?): String? = when {
+    route == null -> null
+    tabs.any { it.route == route } -> route
+    route == "search" || route == "review" || route.startsWith("tx/") -> "transactions"
+    route == "installments" -> "planning"
+    else -> "more"
+}
 
 @Composable
 private fun AppNav(onToggleHide: () -> Unit, requestSms: () -> Unit, shared: String?, consumeShared: () -> Unit, onWiped: () -> Unit) {
@@ -170,28 +179,26 @@ private fun AppNav(onToggleHide: () -> Unit, requestSms: () -> Unit, shared: Str
     Scaffold(
         bottomBar = {
             // Visible on every screen (except first-run setup) so the user can always jump between sections.
-            if (current != null && current != "onboarding") NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                tabs.forEach { t ->
-                    val selected = current == t.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            // Home is the start destination: go back to it instead of re-navigating (which could be a no-op).
-                            if (t.route == "home") { if (!nav.popBackStack("home", inclusive = false)) nav.navigate("home") }
-                            else nav.navigate(t.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
-                        },
-                        icon = {
-                            if (t.route == "assistant") {
-                                // Distinct identity for the assistant: gold circular badge in the centre.
-                                Surface(shape = CircleShape, color = Gold, modifier = Modifier.size(44.dp)) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        Icon(t.icon, t.label, tint = MaterialTheme.colorScheme.onSecondary)
-                                    }
-                                }
-                            } else Icon(t.icon, t.label)
-                        },
-                        label = { Text(t.label) },
-                    )
+            if (current != null && current != "onboarding") {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                    val active = tabOf(current)
+                    tabs.forEach { t ->
+                        NavigationBarItem(
+                            selected = active == t.route,
+                            onClick = {
+                                // Home is the start destination: go back to it instead of re-navigating (which could be a no-op).
+                                if (t.route == "home") { if (!nav.popBackStack("home", inclusive = false)) nav.navigate("home") }
+                                else nav.navigate(t.route) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            },
+                            icon = { Icon(t.icon, t.label) },
+                            label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -202,7 +209,8 @@ private fun AppNav(onToggleHide: () -> Unit, requestSms: () -> Unit, shared: Str
             composable("transactions") { TransactionsScreen(go) }
             composable("search") { TransactionsScreen(go, focusSearch = true, onBack = back) }
             composable("review") { TransactionsScreen(go, reviewOnly = true, onBack = back) }
-            composable("assistant") { AssistantScreen() }
+            composable("assistant") { AssistantScreen(back) }
+            composable("more") { app.tibyan.ui.screens.MoreScreen(go) }
             composable("planning") { PlanningScreen(go) }
             composable("accounts") { AccountsScreen(go, back) }
             composable("tx/{id}", listOf(navArgument("id") { type = NavType.LongType })) { TxDetailScreen(back) }

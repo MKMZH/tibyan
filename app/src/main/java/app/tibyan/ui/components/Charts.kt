@@ -18,38 +18,58 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.padding
 
 /** Simple, dependency-free charts drawn with Canvas. All amounts are minor units (halalas). */
 
-data class Bar(val label: String, val value: Long, val highlight: Boolean = false)
+data class Bar(val label: String, val value: Long, val highlight: Boolean = false, val detail: String = label)
 
-/** Vertical bars with a label under each and the value above the highlighted one. */
+/** Vertical bars with a label under each; tap a bar to see its value (the highlighted one shows first). */
 @Composable
 fun BarChart(bars: List<Bar>, modifier: Modifier = Modifier, height: Int = 150, guideMinor: Long? = null, guideLabel: String? = null, highlightPrefix: String = "") {
     if (bars.isEmpty()) return
     val max = (bars.maxOf { it.value }.coerceAtLeast(guideMinor ?: 0)).coerceAtLeast(1)
     val primary = MaterialTheme.colorScheme.primary
-    val soft = primary.copy(alpha = 0.35f)
+    val soft = primary.copy(alpha = 0.30f)
     val guide = MaterialTheme.colorScheme.tertiary
+    var selected by androidx.compose.runtime.remember(bars) { androidx.compose.runtime.mutableStateOf(bars.indexOfFirst { it.highlight }) }
+    val grow = androidx.compose.runtime.remember(bars) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(bars) { grow.animateTo(1f, androidx.compose.animation.core.tween(280)) }
     Column(modifier) {
-        bars.firstOrNull { it.highlight }?.let { Text(highlightPrefix + Fmt.sar(it.value, false, false), style = MaterialTheme.typography.labelLarge, color = primary) }
-        Canvas(Modifier.fillMaxWidth().height(height.dp)) {
+        val sel = bars.getOrNull(selected)
+        Text(
+            if (sel != null) (if (sel.highlight && highlightPrefix.isNotEmpty()) highlightPrefix else sel.detail + ": ") + money(sel.value, false) else " ",
+            style = MaterialTheme.typography.labelLarge, color = primary,
+        )
+        Spacer(Modifier.height(6.dp))
+        Canvas(
+            Modifier.fillMaxWidth().height(height.dp).pointerInput(bars) {
+                detectTapGestures { p ->
+                    val slot = size.width.toFloat() / bars.size
+                    // RTL: first item on the right.
+                    selected = (bars.size - 1 - (p.x / slot).toInt()).coerceIn(0, bars.size - 1)
+                }
+            }
+        ) {
             val n = bars.size
             val slot = size.width / n
-            val w = (slot * 0.62f).coerceAtMost(48.dp.toPx())
+            val w = (slot * 0.62f).coerceAtMost(40.dp.toPx())
             bars.forEachIndexed { i, b ->
-                // RTL: first item on the right.
                 val x = size.width - (i + 1) * slot + (slot - w) / 2
-                val h = (b.value.toFloat() / max) * size.height
-                drawRoundRect(if (b.highlight) primary else soft, Offset(x, size.height - h), Size(w, h.coerceAtLeast(2f)), CornerRadius(6.dp.toPx()))
+                val h = (b.value.toFloat() / max) * size.height * grow.value
+                drawRoundRect(if (i == selected || (selected < 0 && b.highlight)) primary else soft, Offset(x, size.height - h), Size(w, h.coerceAtLeast(2f)), CornerRadius((w / 3).coerceAtMost(6.dp.toPx())))
             }
             guideMinor?.let { g ->
                 val y = size.height - (g.toFloat() / max) * size.height
-                drawLine(guide, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
+                drawLine(guide, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            bars.forEach { b -> Text(b.label, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, fontSize = 10.sp) }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            bars.forEach { b -> Text(b.label, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         guideLabel?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -82,7 +102,7 @@ fun DonutChart(slices: List<Slice>, total: Long, modifier: Modifier = Modifier) 
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Muted("المجموع")
-                Text(Fmt.sar(total, false, false), style = MaterialTheme.typography.titleSmall)
+                Text(money(total, false), style = MaterialTheme.typography.titleSmall)
             }
         }
         Spacer(Modifier.width(14.dp))

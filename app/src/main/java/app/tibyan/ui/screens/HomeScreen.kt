@@ -31,6 +31,7 @@ import app.tibyan.ui.components.*
 import app.tibyan.ui.theme.EmeraldDeep
 import app.tibyan.ui.theme.Gold
 import app.tibyan.ui.theme.LocalHideAmounts
+import app.tibyan.ui.theme.LocalMoney
 import java.time.temporal.ChronoUnit
 
 @Composable
@@ -85,25 +86,33 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
         )
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(16.dp)) {
+    val userName by vm.userName.collectAsStateWithLifecycle()
+    val trend by vm.trend.collectAsStateWithLifecycle()
+    val range by vm.range.collectAsStateWithLifecycle()
+    val mc = LocalMoney.current
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        // ── Header: greeting, privacy, search, settings ─────────────────────────────────────────────
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("تِبيان", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                    val hour = java.time.LocalTime.now(app.tibyan.data.RIYADH).hour
+                    val hello = when (hour) { in 4..11 -> "صباح الخير"; in 12..16 -> "مساء النور"; else -> "مساء الخير" }
+                    Text(hello + (userName?.let { "، $it" } ?: ""), style = MaterialTheme.typography.titleLarge)
                     Muted(snap?.today?.format(Fmt.day) ?: "")
                 }
+                IconButton(onClick = onToggleHide) { Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (hidden) "إظهار المبالغ" else "إخفاء المبالغ") }
                 IconButton(onClick = { nav("search") }) { Icon(Icons.Filled.Search, "بحث") }
-                IconButton(onClick = onToggleHide) { Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, "إخفاء المبالغ") }
                 IconButton(onClick = { nav("settings") }) { Icon(Icons.Filled.Settings, "الإعدادات") }
             }
-            Gap()
         }
 
         if (primary == null && mainCards.isNotEmpty()) item {
             TCard(onClick = { pickMain = true }, padding = PaddingValues(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CreditCard, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(10.dp))
+                    IconBubble(Icons.Filled.CreditCard, MaterialTheme.colorScheme.primary, 36)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("حدّد بطاقتك الأساسية", style = MaterialTheme.typography.titleSmall)
                         Muted("ليحسب التطبيق حساب راتبك فقط دون بطاقاتك الأخرى")
@@ -113,22 +122,21 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
             Gap()
         }
 
+        // ── Main card: what is left to spend until salary ──────────────────────────────────────────
         item {
             val s = snap
+            val b = s?.budget
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                    .background(Brush.linearGradient(listOf(EmeraldDeep, Color(0xFF0E7A61))))
-                    .clickable { breakdown = true }
-                    .padding(22.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(mc.hero)
+                    .clickable(onClickLabel = "تفاصيل الحساب") { breakdown = true }.padding(22.dp)
             ) {
+                val on = mc.heroText
                 Column {
-                    Text(
-                        "المتبقي للصرف حتى الراتب" +
-                            (s?.primaryCard?.let { " • بطاقة ${Fmt.ltr("•••• $it")}" } ?: ""),
-                        color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("المتبقي للصرف حتى الراتب", color = on.copy(alpha = 0.78f), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        s?.primaryCard?.let { Text(Fmt.ltr("•••• $it"), color = on.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium) }
+                    }
                     Gap(6)
-                    val b = s?.budget
                     Text(
                         when {
                             s == null -> "…"
@@ -136,94 +144,147 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
                             b == null -> "لم يُكتشف الراتب"
                             else -> money(b.freeToSpendMinor)
                         },
-                        style = MaterialTheme.typography.displaySmall, color = Color.White,
+                        style = MaterialTheme.typography.displaySmall, color = on,
                     )
-                    if (s != null && b == null) Text("اضغط لمعرفة السبب", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
-                    if (s?.salaryMinor != null && s.salaryDate != null)
-                        Text(
-                            "راتب ${money(s.salaryMinor, false)} نزل ${s.salaryDate.format(Fmt.date)}" +
-                                (s.carryOverMinor?.let { " • من الدورة السابقة ${money(it, false)}" } ?: ""),
-                            color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium,
+                    if (s != null && b == null) Text("اضغط لمعرفة السبب", color = on.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+                    if (b?.isDeficit == true) Text("عجز بـ ${money(b.deficitMinor)}: الالتزامات أكبر من المتوفر", color = Color(0xFFFFB4B6), style = MaterialTheme.typography.labelLarge)
+                    // Spending of this cycle against what came in.
+                    if (s != null && s.cashInMinor > 0) {
+                        Gap(14)
+                        val used = (s.cashOutMinor.toFloat() / s.cashInMinor).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { used }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            color = if (used > 0.9f) Color(0xFFFFB4B6) else Color(0xFF7FE0C6), trackColor = on.copy(alpha = 0.18f), drawStopIndicator = {},
                         )
-                    if (b?.isDeficit == true) Text(
-                        "عجز: المصروفات والالتزامات أكبر من المتوفر بـ ${money(b.deficitMinor)}",
-                        color = Color(0xFFFFB4A9), style = MaterialTheme.typography.titleSmall,
-                    )
-                    if (s != null && !s.anchored) {
-                        Gap(8)
-                        Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.16f), modifier = Modifier.clickable { balanceAsk = true }) {
-                            Text("✎ اكتب رصيدك مرة واحدة ليشمل المتبقي من الشهر الماضي", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                        }
+                        Gap(6)
+                        Text("صرفت ${Fmt.ltr("${(used * 100).toInt()}%")} من دخل الدورة", color = on.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
                     }
-                    if (s?.anchorFromSms == true) Text("✓ الرصيد محدّث تلقائيًا من رسالة البنك", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
-                    balanceMsg?.let { Gap(4); Text(it, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium) }
                     Gap(16)
                     Row {
-                        HeroStat("الميزانية اليومية", b?.let { money(it.dailyBudgetMinor, false) } ?: "—", Modifier.weight(1f))
-                        HeroStat("المتبقي لليوم", b?.let { money(it.remainingTodayMinor, false) } ?: "—", Modifier.weight(1f))
-                        HeroStat(
-                            "حتى الراتب",
-                            s?.let { "${ChronoUnit.DAYS.between(it.today, it.nextPayDate)} يوم" } ?: "—",
-                            Modifier.weight(1f),
-                        )
+                        HeroStat("الدخل", s?.let { money(it.cycleSummary.incomeMinor, false) } ?: "—", Modifier.weight(1f))
+                        HeroStat("المصروفات", s?.let { money(it.cycleSummary.netExpenseMinor, false) } ?: "—", Modifier.weight(1f))
+                        HeroStat("حتى الراتب", s?.let { "${ChronoUnit.DAYS.between(it.today, it.nextPayDate)} يوم" } ?: "—", Modifier.weight(1f))
                     }
+                    if (s != null && !s.anchored) {
+                        Gap(12)
+                        Surface(shape = RoundedCornerShape(50), color = on.copy(alpha = 0.14f), modifier = Modifier.clickable { balanceAsk = true }) {
+                            Text("اكتب رصيدك مرة وحدة ليشمل المتبقي من الشهر الماضي", color = on, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                    if (s?.anchorFromSms == true) { Gap(8); Text("الرصيد من آخر رسالة للبنك", color = on.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall) }
+                    balanceMsg?.let { Gap(4); Text(it, color = on.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium) }
                 }
             }
         }
 
         if (review > 0 || queued > 0) item {
             Gap()
-            if (review > 0) Banner(Icons.Filled.RateReview, "$review عملية تحتاج إلى مراجعة", "لن تُحتسب حتى تؤكدها") { nav("review") }
-            if (queued > 0) Banner(Icons.Filled.Sync, "جاري تحليل $queued رسالة", "يتم التحليل على جهازك فقط") {}
+            if (review > 0) Banner(Icons.Filled.RateReview, "$review عملية تحتاج مراجعة", "ما تنحسب لين تأكدها") { nav("review") }
+            if (queued > 0) Banner(Icons.Filled.Sync, "جاري تحليل $queued رسالة", "التحليل على جهازك فقط") {}
         }
 
+        // ── Quick numbers ──────────────────────────────────────────────────────────────────────────
         item {
             Gap(12)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat("صرف اليوم", snap?.let { money(it.todaySpentMinor, false) } ?: "—", Modifier.weight(1f))
+                Stat("المتاح لليوم", snap?.budget?.let { money(it.remainingTodayMinor.coerceAtLeast(0), false) } ?: "—", Modifier.weight(1f),
+                    warn = (snap?.budget?.remainingTodayMinor ?: 0) < 0)
+            }
+            Gap(10)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat("صرف آخر 7 أيام", trend?.let { money(it.weekMinor, false) } ?: "—", Modifier.weight(1f))
+                Stat("الميزانية اليومية", snap?.budget?.let { money(it.dailyBudgetMinor, false) } ?: "—", Modifier.weight(1f))
+            }
+            Gap(12)
             QuickEntryRow { quick = it }
-            Gap(4)
         }
 
-        item {
-            Gap()
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile("مصروفات اليوم", snap?.let { money(it.todaySpentMinor, false) } ?: "—", Icons.Filled.Today, Modifier.weight(1f))
-                Tile("مصروفات الدورة", snap?.let { money(it.cycleSummary.netExpenseMinor, false) } ?: "—", Icons.Filled.CalendarMonth, Modifier.weight(1f), sub = snap?.let { "منذ ${it.cycleStart.format(Fmt.date)} ←" }, onClick = { nav("cards") })
+        // ── Trend ──────────────────────────────────────────────────────────────────────────────────
+        trend?.let { tr ->
+            item {
+                SectionTitle("تطور المصروفات")
+                TCard {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        app.tibyan.ui.HomeViewModel.Range.entries.forEach { r ->
+                            FilterChip(selected = range == r, onClick = { vm.range.value = r }, label = { Text(r.label) })
+                        }
+                    }
+                    Gap(10)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(money(tr.totalMinor, false), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                        if (tr.previousMinor > 0) {
+                            val ch = ((tr.totalMinor - tr.previousMinor) * 100 / tr.previousMinor).toInt()
+                            Text(
+                                (if (ch > 0) "أعلى " else if (ch < 0) "أقل " else "نفس ") + (if (ch != 0) Fmt.ltr("${kotlin.math.abs(ch)}%") + " " else "") + "من الفترة اللي قبلها",
+                                style = MaterialTheme.typography.labelMedium, color = if (ch > 10) mc.expense else if (ch < 0) mc.income else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Muted("متوسط يومي ${money(tr.avgDailyMinor, false)}")
+                    Gap(10)
+                    BarChart(tr.bars, height = 120, highlightPrefix = "اليوم: ")
+                }
             }
-            Gap()
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile(
-                    "الرصيد المؤكد", snap?.liquidMinor?.let { money(it, false) } ?: "غير معروف", Icons.Filled.AccountBalanceWallet, Modifier.weight(1f),
-                    sub = snap?.let { "${it.liquidAccounts} حساب" },
-                )
-                Tile("أقساط الدورة", snap?.let { money(it.cycleSummary.byCategory["installments"] ?: 0L, false) } ?: "—", Icons.Filled.EventNote, Modifier.weight(1f), sub = "التفاصيل ←", onClick = { nav("installments") })
+        }
+
+        // ── Smart note ─────────────────────────────────────────────────────────────────────────────
+        snap?.cycleSummary?.byCategory?.filterValues { it > 0 }?.maxByOrNull { it.value }?.let { top ->
+            item {
+                Gap(16)
+                TCard(padding = PaddingValues(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(Icons.Filled.AutoAwesome, MaterialTheme.colorScheme.tertiary, 36)
+                        Spacer(Modifier.width(12.dp))
+                        val total = snap!!.cycleSummary.expenseMinor.coerceAtLeast(1)
+                        Text(
+                            "«${cats[top.key]?.nameAr ?: top.key}» أكبر بند في هذه الدورة: ${Fmt.ltr("${top.value * 100 / total}%")} من مصروفاتك.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Top categories ─────────────────────────────────────────────────────────────────────────
+        snap?.cycleSummary?.let { cs ->
+            val top = cs.byCategory.filterValues { it > 0 }.entries.sortedByDescending { it.value }.take(5)
+            if (top.isNotEmpty()) item {
+                SectionTitle("أكثر التصنيفات صرفًا", "التحليلات") { nav("cards") }
+                TCard(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                    val total = cs.expenseMinor.coerceAtLeast(1)
+                    top.forEach { (id, v) ->
+                        val c = cats[id]
+                        val tint = c?.let { Color(it.color) } ?: MaterialTheme.colorScheme.primary
+                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconBubble(categoryIcon(c?.icon), tint, 34)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row {
+                                    Text(c?.nameAr ?: id, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1)
+                                    Text(money(v, false), style = MaterialTheme.typography.titleSmall)
+                                }
+                                Gap(6)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    LinearProgressIndicator(progress = { v.toFloat() / total }, Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                        color = tint, trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {})
+                                    Spacer(Modifier.width(8.dp))
+                                    Muted(Fmt.ltr("${v * 100 / total}%"))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
         report?.let { r ->
             item {
-                Gap()
+                SectionTitle("تقرير الشهر اللي راح")
                 TCard {
-                    Text("تقرير الشهر اللي راح", style = MaterialTheme.typography.titleMedium)
                     Muted("${r.from.format(Fmt.date)} – ${r.to.minusDays(1).format(Fmt.date)}")
                     Gap(6)
                     Text(r.text, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-
-        snap?.cycleSummary?.byCategory?.filterValues { it > 0 }?.maxByOrNull { it.value }?.let { top ->
-            item {
-                SectionTitle("ملاحظة ذكية")
-                TCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBubble(Icons.Filled.AutoAwesome, Gold)
-                        Spacer(Modifier.width(12.dp))
-                        val total = snap!!.cycleSummary.expenseMinor.coerceAtLeast(1)
-                        Text(
-                            "«${cats[top.key]?.nameAr ?: top.key}» هو أكبر بند في هذه الدورة بنسبة ${Fmt.ltr("${top.value * 100 / total}%")} من مصروفاتك.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                 }
             }
         }
@@ -247,13 +308,25 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
 
         item { SectionTitle("آخر العمليات", "عرض الكل") { nav("transactions") } }
         if (recent.isEmpty()) item {
-            TCard { EmptyState(Icons.Filled.Inbox, "لا توجد عمليات بعد", "ابدأ استيراد الرسائل من الإعدادات، أو شارك رسالة بنكية مع تِبيان.") }
+            TCard { EmptyState(Icons.Filled.Inbox, "ما فيه عمليات للحين", "استورد رسائلك من «المزيد ← استيراد الرسائل»، أو شارك رسالة بنكية مع تِبيان.") }
         } else item {
-            TCard(padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                recent.forEach { t -> TxRow(t, cats) { nav("tx/${t.id}") } }
+            TCard(padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                recent.take(5).forEachIndexed { i, t ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    TxRow(t, cats) { nav("tx/${t.id}") }
+                }
             }
         }
-        item { Gap(90) }
+        item { Gap(96) }
+    }
+        // The assistant: always one tap away, without covering the numbers at the top.
+        ExtendedFloatingActionButton(
+            onClick = { nav("assistant") },
+            icon = { Icon(Icons.Filled.AutoAwesome, null) },
+            text = { Text("اسأل تِبيان") },
+            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+        )
     }
 
     if (balanceAsk) AlertDialog(
@@ -325,21 +398,19 @@ fun HomeScreen(nav: (String) -> Unit, onToggleHide: () -> Unit, vm: HomeViewMode
 
 @Composable
 private fun HeroStat(label: String, value: String, modifier: Modifier) {
+    val on = LocalMoney.current.heroText
     Column(modifier) {
-        Text(label, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-        Text(value, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(label, color = on.copy(alpha = 0.65f), style = MaterialTheme.typography.labelSmall)
+        Text(value, color = on, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
 }
 
 @Composable
-private fun Tile(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, sub: String? = null, onClick: (() -> Unit)? = null) {
-    // Same fixed height for every tile, with or without a second line.
-    TCard(modifier.height(150.dp), onClick = onClick, padding = PaddingValues(16.dp)) {
-        IconBubble(icon, MaterialTheme.colorScheme.primary, 34)
-        Gap(10)
+private fun Stat(label: String, value: String, modifier: Modifier, warn: Boolean = false) {
+    TCard(modifier, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Muted(label)
-        Text(value, style = MaterialTheme.typography.titleMedium)
-        sub?.let { Muted(it) }
+        Gap(2)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = if (warn) LocalMoney.current.expense else MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 

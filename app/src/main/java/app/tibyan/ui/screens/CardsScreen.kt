@@ -43,7 +43,7 @@ fun CardsScreen(nav: (String) -> Unit, onBack: (() -> Unit)?, vm: CardsViewModel
     fun cardLabel(last4: String): String =
         listOfNotNull(cards.firstOrNull { it.last4 == last4 }?.institutionName, "•••• $last4").joinToString(" ")
 
-    Scaffold(topBar = { TopBar("المصروفات", onBack) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
+    Scaffold(topBar = { TopBar("التحليلات", onBack) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(horizontal = 16.dp)) {
             item {
                 val p = primary

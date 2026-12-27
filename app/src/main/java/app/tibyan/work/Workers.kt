@@ -157,7 +157,7 @@ object LiveAlerts {
         val r = ledger.cycleReport() ?: return
         val target = settings.current().savingsReserveMinor.takeIf { it > 0 } ?: 50_000L
         val plan = runCatching { ledger.spendingPlan(target) }.getOrNull()
-        val tip = plan?.let { "\nخطة هذا الشهر: عشان توفر ${sar(target)} اصرف بحدود ${sar(it.planTotalMinor)}، يعني ${sar(it.dailyFlexibleMinor)} باليوم. التفاصيل في «التخطيط»." } ?: ""
+        val tip = plan?.let { "\nخطة هذا الشهر: عشان توفر ${sar(target)} اصرف بحدود ${sar(it.planTotalMinor)}، يعني ${sar(it.dailyFlexibleMinor)} باليوم. التفاصيل في «الميزانيات»." } ?: ""
         Notifier.salaryReport(context, r.text + tip)
     }
 }

@@ -490,6 +490,24 @@ class LedgerRepository @Inject constructor(
         return Summaries.summarize(db.transactions().between(from.toMillis(), to.toMillis()).filter(sc::includes).map { it.toLedger() }, from, to)
     }
 
+    /** Net spending per day (purchases etc. minus refunds), main-card scope, [from]..[to] inclusive. */
+    suspend fun dailySpending(from: LocalDate, to: LocalDate): Map<LocalDate, Long> {
+        val sc = scope()
+        val out = HashMap<LocalDate, Long>()
+        db.transactions().between(from.atStartOfDay().toMillis(), to.plusDays(1).atStartOfDay().toMillis()).filter(sc::includes).forEach { t ->
+            val l = t.toLedger()
+            val d = t.occurredAt.toLdt().toLocalDate()
+            val v = when (app.tibyan.engine.accounting.EffectRules.effect(l)) {
+                app.tibyan.engine.accounting.Effect.EXPENSE -> l.amountMinor + l.feesMinor
+                app.tibyan.engine.accounting.Effect.EXPENSE_CREDIT -> -l.amountMinor
+                app.tibyan.engine.accounting.Effect.NEUTRAL_MOVE -> if (l.category == "credit_card") l.amountMinor + l.feesMinor else l.feesMinor
+                else -> 0L
+            }
+            if (v != 0L) out[d] = (out[d] ?: 0) + v
+        }
+        return out
+    }
+
     suspend fun recurring(): List<RecurringPattern> =
         RecurringDetector.detectExpenses(scopedSince(LocalDate.now(RIYADH).minusMonths(14).atStartOfDay().toMillis()).map { it.toLedger() })
 
